@@ -1,0 +1,691 @@
+extends Control
+# Warstwa wizualna. Cała logika jest w G (game.gd); tutaj tylko rysujemy stan i przekazujemy kliknięcia.
+
+const BG := Color("0e1a16")
+const PANEL := Color("16302a")
+const PANEL2 := Color("1d4a3d")
+const GOLD := Color("e6b655")
+const TXT := Color("f1ead8")
+const MUT := Color("9fb8a8")
+const PAPER := Color("f2ead3")
+const INK := Color("2a2a2a")
+const POS := Color("4cc38a")
+const NEG := Color("ef6b6b")
+
+var scene: SceneView
+var l_title: Label
+var l_name: Label
+var l_hint: Label
+var l_banner: Label
+var l_say: Label
+var pbar: ProgressBar
+var actions_box: VBoxContainer
+var docs_box: VBoxContainer
+var rooms_grid: GridContainer
+var plan_box: VBoxContainer
+var revs_box: VBoxContainer
+var rel_box: VBoxContainer
+var v := {}                   # etykiety paska górnego
+var jol_bar: ProgressBar
+var jol_face: FaceView
+var modal_layer: Control
+var modal_box: VBoxContainer
+var modal_scroll: ScrollContainer
+var toast_panel: PanelContainer
+var toast_lbl: Label
+var toast_tw: Tween
+var pause_lbl: Label
+var last_mood := ""
+var jol_look := Chars.look("f4d3b5", "dcc47e", 1, "0f5a3a", true, true)
+
+func sb(c: Color, border := Color(0, 0, 0, 0), bw := 0, pad := 8) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_corner_radius_all(0)
+	s.set_content_margin_all(pad)
+	return s
+
+func make_theme() -> Theme:
+	var t := Theme.new()
+	t.set_default_font_size(15)
+	t.set_color("font_color", "Label", TXT)
+	t.set_color("font_color", "Button", TXT)
+	t.set_color("font_hover_color", "Button", Color.WHITE)
+	t.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.35))
+	t.set_stylebox("normal", "Button", sb(PANEL2, Color("2f6b57"), 2, 8))
+	t.set_stylebox("hover", "Button", sb(Color("27604f"), GOLD, 2, 8))
+	t.set_stylebox("pressed", "Button", sb(Color("0f3329"), GOLD, 2, 8))
+	t.set_stylebox("disabled", "Button", sb(Color("12261f"), Color("1d3a30"), 2, 8))
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	return t
+
+func btn(label: String, cb: Callable, cls := "") -> Button:
+	var b := Button.new()
+	b.text = label
+	b.custom_minimum_size = Vector2(0, 36)
+	b.pressed.connect(cb)
+	match cls:
+		"good":
+			b.add_theme_stylebox_override("normal", sb(Color("17775a"), Color("3fd09a"), 2, 8))
+			b.add_theme_stylebox_override("hover", sb(Color("1d8f6c"), Color.WHITE, 2, 8))
+		"danger":
+			b.add_theme_stylebox_override("normal", sb(Color("7a2530"), Color("e0606f"), 2, 8))
+			b.add_theme_stylebox_override("hover", sb(Color("96303d"), Color.WHITE, 2, 8))
+		"gold":
+			b.add_theme_stylebox_override("normal", sb(GOLD, Color("fff3c0"), 2, 8))
+			b.add_theme_stylebox_override("hover", sb(Color("f3c970"), Color.WHITE, 2, 8))
+			b.add_theme_color_override("font_color", Color("241a00"))
+			b.add_theme_color_override("font_hover_color", Color("241a00"))
+	return b
+
+func lbl(t: String, size := 15, col := TXT, wrap := false) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+func pc(style: StyleBox) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style)
+	return p
+
+# ---------------------------------------------------------------- budowa
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = make_theme()
+	var bg := ColorRect.new()
+	bg.color = BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 0)
+	add_child(root)
+	root.add_child(build_top())
+	var main := HBoxContainer.new()
+	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation", 0)
+	root.add_child(main)
+	main.add_child(build_left())
+	main.add_child(build_right())
+	build_overlays()
+	G.changed.connect(refresh)
+	G.toast_msg.connect(show_toast)
+	G.modal_req.connect(show_modal)
+	G.modal_hide.connect(func(): modal_layer.hide(); refresh())
+	if "--bot" in OS.get_cmdline_user_args():
+		var Bot = load("res://scripts/bot.gd")
+		var b = Bot.new()
+		add_child(b)
+		b.start("--smart" in OS.get_cmdline_user_args())
+	elif "--brief" in OS.get_cmdline_user_args():
+		G.new_game()
+	elif "--demo" in OS.get_cmdline_user_args():
+		G.new_game()
+		G.modal_close()
+		G.S.phase = "pm"
+		G.S.clock = 960
+		for i in G.S.queue.size():
+			if G.S.queue[i].kind == "checkin":
+				G.S.qi = i
+				break
+		if "--walkin" in OS.get_cmdline_user_args():
+			G.S.queue = [{"kind": "walkin", "t": 960}]
+			G.S.qi = 0
+		if "--outsider" in OS.get_cmdline_user_args():
+			G.S.queue = [{"kind": "special", "id": "outsider", "t": 960}]
+			G.S.qi = 0
+			G.S.piotr_active = false
+		G.next_guest()
+		if "--piotr" in OS.get_cmdline_user_args(): G.S.piotr_active = true; G.changed.emit()
+	else:
+		intro()
+
+func chip(bar: HBoxContainer, key: String, title: String, w := 120) -> void:
+	var p := pc(sb(Color("0c1f19"), Color("2f6b57"), 1, 4))
+	p.custom_minimum_size = Vector2(w, 0)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	vb.add_child(lbl(title, 11, MUT))
+	v[key] = lbl("–", 14, Color.WHITE)
+	vb.add_child(v[key])
+	p.add_child(vb)
+	bar.add_child(p)
+
+func build_top() -> Control:
+	var p := pc(sb(Color("0a1a15"), GOLD, 0, 6))
+	p.custom_minimum_size = Vector2(0, 56)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 6)
+	p.add_child(bar)
+	var br := VBoxContainer.new()
+	br.add_theme_constant_override("separation", 0)
+	br.add_child(lbl("PASSPORT, PLEASE!", 18, GOLD))
+	br.add_child(lbl("RECEPCJA · OLD TOWN", 10, MUT))
+	bar.add_child(br)
+	chip(bar, "day", "Doba / sezon", 150)
+	chip(bar, "rating", "Ocena hotelu", 85)
+	chip(bar, "rev", "Przychód (cel)", 140)
+	chip(bar, "occ", "Obłożenie", 80)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(sp)
+	var jv := VBoxContainer.new()
+	jv.add_theme_constant_override("separation", 0)
+	jv.add_child(lbl(G.nm("jol") + " · zadowolenie", 11, MUT))
+	jol_bar = ProgressBar.new()
+	jol_bar.custom_minimum_size = Vector2(130, 14)
+	jol_bar.show_percentage = false
+	jol_bar.add_theme_stylebox_override("background", sb(Color("0c1f19"), Color("2f6b57"), 1, 0))
+	jol_bar.add_theme_stylebox_override("fill", sb(GOLD, Color(0, 0, 0, 0), 0, 0))
+	jv.add_child(jol_bar)
+	bar.add_child(jv)
+	jol_face = FaceView.new(jol_look, 2.5)
+	bar.add_child(jol_face)
+	bar.add_child(btn("Pauza", func(): toggle_pause()))
+	bar.add_child(btn("Zamknij dobę", func(): G.close_day(), "gold"))
+	return p
+
+func build_left() -> Control:
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 0)
+	scene = SceneView.new()
+	scene.custom_minimum_size = Vector2(0, 300)
+	scene.clip_contents = true
+	vb.add_child(scene)
+	var sp := pc(sb(PANEL, Color("2f6b57"), 2, 10))
+	sp.custom_minimum_size = Vector2(0, 150)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 3)
+	l_title = lbl("", 12, GOLD)
+	sv.add_child(l_title)
+	var who := HBoxContainer.new()
+	l_name = lbl("", 17, Color.WHITE)
+	who.add_child(l_name)
+	pbar = ProgressBar.new()
+	pbar.custom_minimum_size = Vector2(220, 12)
+	pbar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pbar.show_percentage = false
+	pbar.add_theme_stylebox_override("background", sb(Color("0c1f19"), Color("2f6b57"), 1, 0))
+	pbar.add_theme_stylebox_override("fill", sb(POS, Color(0, 0, 0, 0), 0, 0))
+	who.add_child(pbar)
+	sv.add_child(who)
+	l_hint = lbl("", 12, MUT, true)
+	sv.add_child(l_hint)
+	l_banner = lbl("", 14, NEG, true)
+	sv.add_child(l_banner)
+	var sayp := pc(sb(Color("0c1f19"), GOLD, 0, 8))
+	l_say = lbl("", 16, TXT, true)
+	sayp.add_child(l_say)
+	sv.add_child(sayp)
+	sp.add_child(sv)
+	vb.add_child(sp)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	actions_box = VBoxContainer.new()
+	actions_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions_box.add_theme_constant_override("separation", 6)
+	var mg := MarginContainer.new()
+	mg.add_theme_constant_override("margin_left", 10)
+	mg.add_theme_constant_override("margin_right", 10)
+	mg.add_theme_constant_override("margin_top", 8)
+	mg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mg.add_child(actions_box)
+	scroll.add_child(mg)
+	vb.add_child(scroll)
+	return vb
+
+func build_right() -> Control:
+	var p := pc(sb(Color("0b1713"), Color("2f6b57"), 2, 8))
+	p.custom_minimum_size = Vector2(430, 0)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 6)
+	vb.add_child(lbl("DOKUMENTY", 12, GOLD))
+	docs_box = VBoxContainer.new()
+	docs_box.add_theme_constant_override("separation", 6)
+	vb.add_child(docs_box)
+	vb.add_child(lbl("PLAN POKOI (czysty = można sprzedać · brud + godzina = sprzątanie · ↗ = wymeldowanie)", 12, GOLD))
+	rooms_grid = GridContainer.new()
+	rooms_grid.columns = 8
+	rooms_grid.add_theme_constant_override("h_separation", 3)
+	rooms_grid.add_theme_constant_override("v_separation", 3)
+	vb.add_child(rooms_grid)
+	vb.add_child(lbl("PROGNOZA I PRZYJAZDY", 12, GOLD))
+	plan_box = VBoxContainer.new()
+	plan_box.add_theme_constant_override("separation", 1)
+	vb.add_child(plan_box)
+	vb.add_child(lbl("ZESPÓŁ I RELACJE", 12, GOLD))
+	rel_box = VBoxContainer.new()
+	vb.add_child(rel_box)
+	vb.add_child(lbl("OPINIE GOŚCI", 12, GOLD))
+	revs_box = VBoxContainer.new()
+	revs_box.add_theme_constant_override("separation", 4)
+	vb.add_child(revs_box)
+	scroll.add_child(vb)
+	p.add_child(scroll)
+	return p
+
+func build_overlays() -> void:
+	modal_layer = Control.new()
+	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_layer.hide()
+	add_child(modal_layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.05, 0.04, 0.82)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_layer.add_child(dim)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_layer.add_child(cc)
+	var mp := pc(sb(Color("123228"), GOLD, 3, 18))
+	mp.custom_minimum_size = Vector2(760, 0)
+	var sc := ScrollContainer.new()
+	modal_scroll = sc
+	sc.custom_minimum_size = Vector2(740, 60)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	modal_box = VBoxContainer.new()
+	modal_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modal_box.add_theme_constant_override("separation", 8)
+	sc.add_child(modal_box)
+	mp.add_child(sc)
+	cc.add_child(mp)
+	toast_panel = pc(sb(Color("0c1f19"), GOLD, 2, 10))
+	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	toast_panel.offset_left = -440
+	toast_panel.offset_top = -90
+	toast_panel.offset_right = -16
+	toast_panel.offset_bottom = -16
+	toast_panel.modulate.a = 0.0
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_lbl = lbl("", 14, TXT, true)
+	toast_panel.add_child(toast_lbl)
+	add_child(toast_panel)
+	pause_lbl = lbl("PAUZA", 48, GOLD)
+	pause_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	pause_lbl.hide()
+	add_child(pause_lbl)
+
+# ---------------------------------------------------------------- odświeżanie
+func refresh() -> void:
+	if G.S.is_empty(): return
+	update_top()
+	update_scene()
+	update_speech()
+	update_docs()
+	update_actions()
+	update_rooms()
+	update_plan()
+	update_reviews()
+	update_rel()
+
+func update_top() -> void:
+	var S: Dictionary = G.S
+	v.day.text = "Doba %d/%d · %s · %s %s" % [S.day, (S.week * 7), D.SEASONS[S.season].n, "RANO" if S.phase == "am" else "POPOŁUDNIE", U.hhmm(S.clock)]
+	v.rating.text = "★ %.2f (%d)" % [G.rating(), int(S.rn)]
+	var proj: float = float(S.today.extra) if S.today.has("extra") else 0.0
+	for r in S.rooms:
+		if r.occ != null: proj += r.occ.rate
+	v.rev.text = "%s / %s" % [U.zl(proj), U.zl(S.target)]
+	v.rev.add_theme_color_override("font_color", POS if proj >= S.target else (NEG if proj < S.target * 0.5 else Color.WHITE))
+	var n: int = G.occupied_count()
+	v.occ.text = "%d/%d (%d%%)" % [n, G.NR, int(round(n / float(G.NR) * 100.0))]
+	jol_bar.value = clampf(S.jol, 0, 100)
+
+func update_scene() -> void:
+	var E = G.E
+	var S: Dictionary = G.S
+	scene.look = E.g.look if E != null and not E.done else {}
+	scene.mood = mood_of(E)
+	scene.nerv = E != null and E.g.get("nervous", false)
+	scene.keys = S.rooms.map(func(r): return [r.id, G.sellable(r)])
+	scene.piotr = S.piotr_active
+	scene.staff = Chars.staff_look("pio")
+	scene.lobby_dirty = S.lobby_dirty
+	scene.season = S.season
+	scene.queue_redraw()
+	last_mood = scene.mood
+
+func mood_of(E) -> String:
+	if E == null: return "neutral"
+	return "happy" if E.pat > 60 else ("neutral" if E.pat > 30 else "angry")
+
+func update_speech() -> void:
+	var E = G.E
+	var S: Dictionary = G.S
+	if E == null or (E.done and G.modal_open and false):
+		l_title.text = "Kolejka pusta"
+		l_name.text = ""
+		l_hint.text = ""
+		l_banner.text = ""
+		l_say.text = "Cisza na recepcji. Możesz zamknąć dobę (Night Audit) i sprawdzić, jak oceni Cię %s." % G.nm("jol_short")
+		pbar.value = 0
+		return
+	var t: String = E.time_label if E.time_label != "" else U.hhmm(S.clock)
+	l_title.text = "%s · %s" % [t, E.title]
+	l_name.text = (E.g.name if E.g.flag == "" else "[%s] %s" % [E.g.flag, E.g.name]) + "   "
+	l_hint.text = E.hint
+	if S.visitor != null:
+		l_banner.text = Chars.visitor_text() + "  [zostało %d s]" % int(ceil(S.visitor.t))
+	elif S.piotr_active and not S.has("piotr_story"): S.piotr_story = U.pick(D.PIOTR_STORIES)
+	if S.visitor == null: l_banner.text = ("%s stanął przy ladzie i opowiada: „%s” Nie możesz obsługiwać gościa, dopóki go nie spławisz (gość traci cierpliwość 2× szybciej)." % [G.nm("pio"), S.piotr_story]) if S.piotr_active else ""
+	l_say.text = E.say
+	pbar.value = clampf(E.pat, 0, 100)
+
+func add_row(parent: Control, k: String, val: String, bad := false) -> void:
+	var h := HBoxContainer.new()
+	var a := lbl(k, 13, Color("777777"))
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(a)
+	var b := lbl(val, 13, Color("b3342e") if bad else INK)
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(b)
+	parent.add_child(h)
+
+func paper(title: String, rows: Array) -> PanelContainer:
+	var p := pc(sb(PAPER, Color("b9ad8d"), 2, 8))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 1)
+	vb.add_child(lbl(title, 11, Color("8a6a2a")))
+	for r in rows: add_row(vb, r[0], r[1], r[2])
+	p.add_child(vb)
+	return p
+
+func update_docs() -> void:
+	for c in docs_box.get_children(): c.queue_free()
+	var E = G.E
+	if E == null or E.done: return
+	for d in E.docs.call():
+		match d.t:
+			"id":
+				var g: Dictionary = d.g
+				var i: Dictionary = g.id
+				var p := pc(sb(Color("e9efe3"), Color("b9ad8d"), 2, 8))
+				var h := HBoxContainer.new()
+				if d.get("nophoto", false):
+					var ph := pc(sb(Color("c9c9c0"), Color("9a9a90"), 1, 4))
+					ph.custom_minimum_size = Vector2(76, 86)
+					ph.add_child(lbl("BRAK\nZDJĘCIA", 12, Color("777777")))
+					h.add_child(ph)
+				else:
+					var face := FaceView.new(i.look, 4.5)
+					h.add_child(face)
+				var vb := VBoxContainer.new()
+				vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				vb.add_theme_constant_override("separation", 1)
+				vb.add_child(lbl("[%s] %s · %s" % [g.flag, i.country.to_upper(), "DOWÓD OSOBISTY" if g.nat == "PL" else "PASZPORT"], 11, Color("8a6a2a")))
+				add_row(vb, "Imię i nazwisko", g.name)
+				add_row(vb, "Data ur.", U.fd(i.dob))
+				add_row(vb, "Wydany", U.fd(i.issue))
+				add_row(vb, "Ważny do", U.fd(i.exp))
+				add_row(vb, "Nr", i.no)
+				h.add_child(vb)
+				p.add_child(h)
+				docs_box.add_child(p)
+			"res":
+				var r: Dictionary = d.r
+				var pays := {"prepaid": "Opłacone (prepaid)", "hotel": "Płatność w hotelu", "vcc": "Wirtualna karta (VCC)", "invoice": "Faktura – firma"}
+				var rows := [["Gość", r.name, false], ["Pobyt", "%s → %s (%d n.)" % [D.DAYS3[(G.S.day - 1) % 7], D.DAYS3[(G.S.day - 1 + r.nights) % 7], r.nights], false], ["Przyjazd", U.hhmm(r.arr_t), false], ["Pokój", D.TYPES[r.type].n, false], ["Stawka", U.zl(r.rate) + " / noc", false], ["Kanał", r.channel, false]]
+				if r.tier >= 0 and d.get("show_tier", false): rows.append(["IHG One Rewards", "%s · %s" % [D.TIERS[r.tier], r.mem], false])
+				rows.append(["Płatność", pays[r.pay], false])
+				rows.append(["Taryfa", Events.tariff(r), false])
+				rows.append(["Płatnik", "firma" if r.pay == "invoice" else "gość (rezerwacja indywidualna)", false])
+				docs_box.add_child(paper("POTWIERDZENIE REZERWACJI · " + r.code, rows))
+			_:
+				docs_box.add_child(paper(d.title, d.rows))
+
+func update_actions() -> void:
+	for c in actions_box.get_children(): c.queue_free()
+	var E = G.E
+	if E == null:
+		actions_box.add_child(btn("Zamknij dobę (Night Audit)", func(): G.close_day(), "gold"))
+		return
+	if E.nego != null and not E.get("deal", false) and E.pay == null and not G.S.piotr_active and not E.done:
+		actions_box.add_child(build_nego(E))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for a in G.menu_items():
+		var b := btn(a.label, a.cb, a.get("cls", ""))
+		if a.get("dis", false): b.disabled = true
+		flow.add_child(b)
+	actions_box.add_child(flow)
+	if G.S.coffee_avail and not E.done and G.S.visitor == null and not G.S.piotr_active and G.modal_open == false:
+		var side := HFlowContainer.new()
+		side.add_child(btn("☕ Wyślij portiera z kawą do %s (%s)" % [G.nm("jol_short"), D.PORTERS[G.S.porter].n], func(): G.coffee_jolanta(), ""))
+		actions_box.add_child(side)
+
+func build_nego(E: Dictionary) -> Control:
+	var n: Dictionary = E.nego
+	var p := pc(sb(Color("0c1f19"), Color("2f6b57"), 2, 10))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	vb.add_child(lbl("Cena katalogowa: %s / noc%s · %d n. · %s: „poniżej 80%% katalogu nie schodzimy”" % [U.zl(G.rack(E.type)), (" · %d pokoi" % E.qty) if E.kind == "group" else "", E.nights, G.nm("jol_short")], 13, MUT, true))
+	vb.add_child(lbl("Cierpliwość gościa: %s%s · Twoja umiejętność negocjacji: %d (+%d%% do ceny)" % ["●".repeat(maxi(n.pat, 0)), "○".repeat(maxi(n.max - n.pat, 0)), G.S.nego_skill, int(round(1.5 * mini(G.S.nego_skill, 8)))], 13, GOLD, true))
+	var h := HBoxContainer.new()
+	var sl := HSlider.new()
+	sl.min_value = n.lo
+	sl.max_value = n.hi
+	sl.step = 10
+	sl.value = n.value
+	sl.custom_minimum_size = Vector2(320, 24)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pl := lbl("   " + U.zl(n.value) + "   ", 22, GOLD)
+	sl.value_changed.connect(func(val: float):
+		n.value = int(val)
+		pl.text = "   " + U.zl(val) + "   ")
+	h.add_child(sl)
+	h.add_child(pl)
+	h.add_child(btn("Zaproponuj cenę", func(): Stay.propose(E, int(n.value)), "gold"))
+	vb.add_child(h)
+	if n.counter > 0:
+		vb.add_child(btn("Przyjmij ofertę gościa: %s" % U.zl(n.counter), func(): Stay.accept_deal(E, int(n.counter)), "good"))
+	p.add_child(vb)
+	return p
+
+func update_rooms() -> void:
+	for c in rooms_grid.get_children(): c.queue_free()
+	var tcol := {"QUE": Color("6b7280"), "STD": Color("2f6b57"), "SUP": Color("8c97ee"), "PRM": Color("7fe3ff"), "APT": GOLD}
+	for r in G.S.rooms:
+		var col := Color("1d4a3d")
+		var tx := "czysty"
+		if r.occ != null:
+			col = Color("5a2a3a")
+			tx = "%dn" % r.occ.nightsLeft
+			if r.occ.nightsLeft <= 0: tx = "↗" + U.hhmm(r.occ.leave_at)
+			elif r.occ.get("ghost", false): tx = "no-show"
+		elif r.ooo:
+			col = Color("6b5a1a")
+			tx = "awaria"
+		elif r.ready > G.S.clock:
+			col = Color("3a3a22")
+			tx = "brud " + U.hhmm(r.ready)
+		var p := pc(sb(col, tcol[r.type], 2, 3))
+		p.custom_minimum_size = Vector2(46, 0)
+		p.tooltip_text = D.TYPES[r.type].n + ((" – %s (%d n., %s)" % [r.occ.name, r.occ.nightsLeft, U.zl(r.occ.rate)]) if r.occ != null else "")
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 0)
+		var a := lbl(r.id, 12, Color.WHITE)
+		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var b := lbl(tx, 9, MUT)
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(a)
+		vb.add_child(b)
+		p.add_child(vb)
+		rooms_grid.add_child(p)
+
+func update_plan() -> void:
+	for c in plan_box.get_children(): c.queue_free()
+	var S: Dictionary = G.S
+	var fc: Array = G.forecast()
+	for f in fc:
+		var t := "%s%s: przyj. %d · wyj. %d · obł. %d%%%s" % ["DZIŚ " if f.d == S.day else "", f.name, f.arr, f.dep, int(round(f.occ * 100.0 / G.NR)), (" ⚠ overbooking %d" % f.over) if f.over > 0 else ""]
+		plan_box.add_child(lbl(t, 12, NEG if f.over > 0 else (TXT if f.d == S.day else MUT)))
+	plan_box.add_child(lbl("Jeszcze dziś przyjadą:", 12, GOLD))
+	var n := 0
+	for i in range(S.qi, S.queue.size()):
+		var it: Dictionary = S.queue[i]
+		if it.kind in ["checkin", "noshow"]:
+			var rs: Dictionary = it.res
+			var tr := (" · IHG %s" % D.TIERS[rs.tier]) if (rs.tier >= 0 and rs.tier_shown) else ""
+			plan_box.add_child(lbl("%s %s · %s · %d n.%s" % [U.hhmm(rs.arr_t), rs.name, D.TYPES[rs.type].n.get_slice(" ", 0), rs.nights, tr], 11, MUT))
+			n += 1
+	if n == 0: plan_box.add_child(lbl("(nikt)", 11, MUT))
+	var info: Dictionary = G.overbook_info()
+	if info.over > 0:
+		plan_box.add_child(btn("⚠ Overbooking: brakuje %d pok. – rozwiąż" % info.over, func(): if not G.modal_open: Bump.open(func(): G.changed.emit()), "danger"))
+
+func update_reviews() -> void:
+	for c in revs_box.get_children(): c.queue_free()
+	for r in G.S.reviews.slice(0, 6):
+		var col: Color = NEG if r.score <= 4 else (GOLD if r.score <= 7 else POS)
+		var p := pc(sb(PANEL, col, 0, 6))
+		p.add_theme_stylebox_override("panel", sb(PANEL, col, 1, 6))
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 0)
+		vb.add_child(lbl("%s/10 · %s · %s, doba %d" % [r.score, r.name, r.site, r.day], 12, col))
+		vb.add_child(lbl("„%s”" % r.text, 12, TXT, true))
+		p.add_child(vb)
+		revs_box.add_child(p)
+
+func update_rel() -> void:
+	for c in rel_box.get_children(): c.queue_free()
+	var S: Dictionary = G.S
+	var rows := [[G.nm("tad") + " (technik)", S.rel.tad], [G.nm("wio") + " (HSK)", S.rel.wio], [G.nm("pio") + " (sprzątanie)", S.rel.pio], [G.nm("boz") + " (recepcja)", S.rel.boz], [G.nm("fil") + " (prezes)", S.rel.fil]]
+	for r in rows:
+		var l := lbl("%s: %s%d" % [r[0], "+" if r[1] > 0 else "", r[1]], 13, POS if r[1] > 0 else (NEG if r[1] < 0 else MUT))
+		rel_box.add_child(l)
+	var bm: float = G.boz_mood()
+	rel_box.add_child(lbl("Bożena dziś: %s · Standard dziś %s (Jolanta zmienia ceny)" % [("czepia się!" if (bm > 0.4 or S.boz.alert > 0) else ("ogląda kotki" if bm < -0.35 else "neutralna")), U.zl(G.rack("STD"))], 12, MUT, true))
+	rel_box.add_child(lbl("Zdrowie: %d%%%s · haki na Bożenę: %d · plotki: %d" % [S.hp, " (kontuzja)" if S.injury > 0 else "", S.evidence, S.rumors], 12, MUT))
+	Hotels.init()
+	var hs: Array = []
+	for hid in Hotels.LIST: hs.append("%s %+d" % [Hotels.LIST[hid].n.split(" ")[0], Hotels.rel(hid)])
+	rel_box.add_child(lbl("Hotele (relacje): %s" % " · ".join(hs), 12, MUT, true))
+	if S.affair >= 1: rel_box.add_child(lbl("Gabinet %s: poziom %d · poparcie u %s: %d" % [G.nm("jol_short"), S.affair, G.nm("boz"), S.lobby], 12, MUT, true))
+	rel_box.add_child(lbl("Portier: %s · prowizje (Twoje): %s · wynik awansowy: %d/%d · frustracja: %d/4" % [D.PORTERS[S.porter].n, U.zl(S.kick), int(Campaign.raise_score()), int(Campaign.NEED_PROMO), S.frus], 12, MUT, true))
+	if S.lobby_dirty: rel_box.add_child(lbl("Lobby jest brudne! Goście to widzą.", 13, NEG))
+
+func _process(_d: float) -> void:
+	if not G.S.is_empty() and G.S.visitor != null:
+		l_banner.text = Chars.visitor_text() + "  [zostało %d s]" % int(ceil(maxf(G.S.visitor.t, 0.0)))
+	if G.S.is_empty() or G.E == null or G.E.done: return
+	pbar.value = clampf(G.E.pat, 0, 100)
+	var col: Color = POS if G.E.pat > 60 else (GOLD if G.E.pat > 30 else NEG)
+	(pbar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = col
+	var m := mood_of(G.E)
+	if m != last_mood:
+		last_mood = m
+		scene.mood = m
+		scene.queue_redraw()
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and ev.keycode == KEY_SPACE and not G.modal_open:
+		toggle_pause()
+
+func toggle_pause() -> void:
+	G.paused = not G.paused
+	pause_lbl.visible = G.paused
+
+# ---------------------------------------------------------------- toast i modal
+func show_toast(t: String) -> void:
+	toast_lbl.text = t
+	if toast_tw: toast_tw.kill()
+	toast_tw = create_tween()
+	toast_tw.tween_property(toast_panel, "modulate:a", 1.0, 0.2)
+	toast_tw.tween_interval(4.5)
+	toast_tw.tween_property(toast_panel, "modulate:a", 0.0, 0.5)
+
+func intro() -> void:
+	G.modal({"title": "PASSPORT, PLEASE!", "text": "RECEPCJA · %s\n\nJesteś recepcjonistą w wigilijnym tygodniu Krakowa. Sprawdzaj dokumenty, łap oszustów, pobieraj płatności, negocjuj ceny i sprzedawaj pokoje.\nJolanta zmienia ceny w ciągu dnia i chce 100%% obłożenia po jak najlepszej cenie. Wiola sprząta (i narzeka), Tadek naprawia (albo „przecież działa”), Piotr gada, Bożena ma humory, a prezes Filip przysyła gości, którym nie wolno odmówić. Każda decyzja zostawia opinię i zmienia relacje.\n\nSpacja = pauza. Gra fanowska, postacie fikcyjne, grafika to makiety (pikselowe prostokąty) do podmiany na docelowe sprite’y." % G.nm("hotel").to_upper(),
+		"buttons": [{"label": "Rozpocznij zmianę ▶", "cb": func(): G.new_game(), "cls": "gold", "id": "begin"}]})
+
+func show_modal(d: Dictionary) -> void:
+	for c in modal_box.get_children(): c.queue_free()
+	modal_box.add_child(lbl(d.title, 26, GOLD))
+	if d.has("text"):
+		modal_box.add_child(lbl(d.text, 16, TXT, true))
+	for ln in d.get("lines", []):
+		var col: Color = POS if ln.cls == "pos" else (NEG if ln.cls == "neg" else (GOLD if ln.cls == "gold" else TXT))
+		modal_box.add_child(lbl(ln.t, 15, col, true))
+	if d.has("jolbox"):
+		var jb: Dictionary = d.jolbox
+		var p := pc(sb(Color("0c1f19"), Color("2f6b57"), 2, 10))
+		var h := HBoxContainer.new()
+		h.add_child(FaceView.new(jol_look, 4.0))
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_child(lbl(jb.who, 15, GOLD))
+		vb.add_child(lbl(jb.text, 15, TXT, true))
+		if jb.get("goal", "") != "": vb.add_child(lbl("Cel dnia: " + jb.goal, 14, GOLD, true))
+		h.add_child(vb)
+		p.add_child(h)
+		modal_box.add_child(p)
+	if d.has("table"):
+		var gr := GridContainer.new()
+		gr.columns = 2
+		gr.add_theme_constant_override("h_separation", 24)
+		for r in d.table:
+			var a := lbl(r[0], 14, MUT, true)
+			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gr.add_child(a)
+			var b := lbl(r[1], 14, POS if r[2] == "pos" else (NEG if r[2] == "neg" else Color.WHITE), true)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gr.add_child(b)
+		modal_box.add_child(gr)
+	if d.get("review") != null:
+		var r: Dictionary = d.review
+		var col: Color = NEG if r.score <= 4 else (GOLD if r.score <= 7 else POS)
+		var p := pc(sb(PANEL, col, 2, 8))
+		var vb := VBoxContainer.new()
+		vb.add_child(lbl("Nowa opinia: %d/10 · %s · %s" % [r.score, r.name, r.site], 14, col))
+		vb.add_child(lbl("„%s”" % r.text, 14, TXT, true))
+		p.add_child(vb)
+		modal_box.add_child(p)
+	elif d.get("no_rv_note", false):
+		modal_box.add_child(lbl("Opinia pojawi się dopiero po wymeldowaniu gościa.", 13, MUT))
+	elif d.has("review"):
+		modal_box.add_child(lbl("Gość nie zostawił opinii.", 13, MUT))
+	if d.has("rooms"):
+		var gr := GridContainer.new()
+		gr.columns = 4
+		gr.add_theme_constant_override("h_separation", 8)
+		gr.add_theme_constant_override("v_separation", 8)
+		for r in d.rooms:
+			var b := btn("%s · %s\n%s" % [r.id, (D.TYPES[r.type].n as String).get_slice(" ", 0), r.tag], func():
+				G.modal_close()
+				d.on_room.call(r.id), "good" if r.tag == "zgodny" else "")
+			b.disabled = not r.ok
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size = Vector2(0, 52)
+			gr.add_child(b)
+		modal_box.add_child(gr)
+	var bh := HFlowContainer.new()
+	bh.add_theme_constant_override("h_separation", 10)
+	bh.add_theme_constant_override("v_separation", 8)
+	for bd in d.get("buttons", []):
+		bh.add_child(btn(bd.label, func():
+			G.modal_close()
+			bd.cb.call(), bd.get("cls", "")))
+	modal_box.add_child(bh)
+	modal_layer.show()
+	modal_scroll.custom_minimum_size.y = 60
+	call_deferred("_fit_modal")
+
+func _fit_modal() -> void:
+	await get_tree().process_frame
+	modal_scroll.custom_minimum_size.y = minf(modal_box.get_combined_minimum_size().y + 6.0, size.y - 90.0)

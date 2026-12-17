@@ -1,0 +1,156 @@
+class_name Campaign
+# Kampania: koniec tygodnia (akt I) to rozdroże z kilkoma zakończeniami. Akty II i III są w planie.
+
+static func avg_ratio() -> float:
+	var a := 0.0
+	for x in G.S.hist: a += x.ratio
+	return a / maxi(G.S.hist.size(), 1)
+
+static func raise_score() -> float:
+	var s: Dictionary = G.S
+	var v: float = s.jol * 0.35 + clampf(avg_ratio(), 0.0, 1.4) * 25.0 + clampf((G.rating() - 7.0) * 8.0, -10.0, 15.0) + s.invest * 10.0 + s.groups_won * 5.0 + minf(s.signups, 6) * 1.5 + s.raise_hint * 3.0 + (minf(s.lobby, 4) * 3.0 if s.rumors < 3 else 0.0)
+	return clampf(v, 0.0, 100.0)
+
+const NEED_RAISE := 55.0
+const NEED_PROMO := 70.0
+const MAX_WEEKS := 4
+
+const FRUS := [
+	"„Panie %s, nie tym razem. Proszę patrzeć na ADR, nie na portfel.”",
+	"„Panie %s, pan to by chciał tylko więcej pieniędzy, a robić nie ma komu.” Bożena podnosi wzrok znad kotków i znowu go opuszcza.",
+	"„Panie %s, znowu to samo? Proszę wrócić, jak będą wyniki.” Wracasz na recepcję z uczuciem, że rozmowa była w wersji demo.",
+	"„Panie %s, ile można?” Dzwonisz do kolegi z Marriotta, żeby tylko zapytać, jak u nich z rekrutacją.",
+]
+
+static func next_week(txt: String, title: String) -> void:
+	var s: Dictionary = G.S
+	s.frus += 1
+	var f: String = FRUS[mini(s.frus - 1, FRUS.size() - 1)] % G.nm("me_voc")
+	var mood: String = ["", "Chęci jeszcze są.", "Zaczynasz liczyć, ile to jeszcze tygodni.", "Motywacja: tląca się. Jeszcze jeden tydzień i szukasz ogłoszeń."][mini(s.frus - 1, 3)]
+	G.modal({"title": title, "text": txt + "\n\n" + G.nm("jol_short") + ": " + f + "\n\nFrustracja: %d/%d. %s\nZostał tydzień %d z %d." % [s.frus, MAX_WEEKS, mood, s.week + 1, MAX_WEEKS],
+		"buttons": [{"label": "Zacznij tydzień %d ▶" % (s.week + 1), "cls": "gold", "id": "nextday", "cb": func():
+			G.S.week += 1
+			G.S.day += 1
+			G.start_day()}]})
+
+static func month_end() -> void:
+	var s: Dictionary = G.S
+	if scandal():
+		ending("scandal")
+		return
+	var sc := raise_score()
+	var jn: String = G.nm("jol_short")
+	var b: Array = []
+	if sc >= NEED_PROMO and s.jol >= 55:
+		b.append({"label": "Przyjmij awans", "cls": "gold", "id": "final", "cb": func(): ending("promoted")})
+		G.modal({"title": "Koniec miesiąca: rozmowa z %s" % jn, "text": "%s zjawia się przy recepcji z tabletem, bez uprzedzenia. „Panie %s, przejrzałam miesiąc. Liczby się zgadzają. Czas na awans.”\n(Twój wynik: %d, wymagane: %d.)" % [jn, G.nm("me_voc"), int(sc), int(NEED_PROMO)], "buttons": b})
+		return
+	if s.evidence >= 1: b.append({"label": "Podłóż świnię %s (haki: %d)" % [G.nm("boz"), s.evidence], "cls": "danger", "cb": func(): outcome("intrigue")})
+	if s.rel.tad >= 2: b.append({"label": "Sojusz z %s: „on naprawi wszystko”" % G.nm("tad"), "cls": "", "cb": func(): outcome("tadek")})
+	b.append({"label": "Złóż wypowiedzenie", "cls": "danger", "id": "final", "cb": func(): ending("quit")})
+	G.modal({"title": "Koniec miesiąca: rozmowa z %s" % jn, "text": "%s zjawia się przy recepcji z tabletem. „Panie %s, pan to by chciał tylko więcej pieniędzy, a robić nie ma komu. Awansu nie będzie.”\n(Twój wynik: %d, wymagane: %d.)\nCztery tygodnie, brak perspektyw i rozwoju. Możesz jeszcze zagrać va banque, albo odejść." % [jn, G.nm("me_voc"), int(sc), int(NEED_PROMO)], "buttons": b})
+
+static func scandal() -> bool:
+	return G.S.affair >= 1 and G.S.rumors >= 4
+
+static func week_end() -> void:
+	var s: Dictionary = G.S
+	if scandal():
+		ending("scandal")
+		return
+	var rem := ""
+	if s.kick > 0:
+		var pn := clampf(0.08 * s.kick_risk, 0.0, 0.7) * (0.4 if avg_ratio() >= 1.0 else 1.0)
+		if randf() < pn:
+			s.jol = clampf(s.jol - 6.0, -20, 100)
+			rem += "Remanent: %s zauważyła, że goście chętnie kupują wycieczki „od recepcji” (−6 pkt, Twoje prowizje wynoszą teraz połowę). " % G.nm("jol_short")
+			s.kick = int(s.kick * 0.5)
+		else:
+			rem += "Remanent: nikt nie zauważył Twoich prowizji (%s). " % U.zl(s.kick)
+	if s.coffee_debt > 0:
+		var avg := 0.0
+		for x in s.hist: avg += x.ratio
+		avg /= maxi(s.hist.size(), 1)
+		if avg >= 1.0:
+			rem = "Remanent: %d „darmowych” kaw się nie zgadza, ale %s nie zauważyła, bo hotel zarobił. " % [s.coffee_debt, G.nm("jol_short")]
+		else:
+			var pen := minf(10.0, 2.0 * s.coffee_debt)
+			s.jol = clampf(s.jol - pen, -20, 100)
+			rem = "Remanent: %s znalazła %d niepłatnych kaw przy słabych wynikach (−%d pkt). " % [G.nm("jol_short"), s.coffee_debt, int(pen)]
+	if s.week >= MAX_WEEKS:
+		if rem != "": G.toast(rem)
+		month_end()
+		return
+	var b: Array = []
+	b.append({"label": "Stawiam na wyniki i Jolantę", "cls": "good", "cb": func(): outcome("results")})
+	if s.evidence >= 1:
+		b.append({"label": "Podłóż świnię %s (haki: %d)" % [G.nm("boz"), s.evidence], "cls": "danger", "cb": func(): outcome("intrigue")})
+	if s.rel.tad >= 2:
+		b.append({"label": "Sojusz z %s: „on naprawi wszystko”" % G.nm("tad"), "cls": "", "cb": func(): outcome("tadek")})
+	if not s.raised: b.append({"label": "Poproś %s o podwyżkę (masz %d, wymagane %d)" % [G.nm("jol_short"), int(raise_score()), int(NEED_RAISE)], "cls": "gold", "cb": func(): outcome("raise")})
+	if s.affair >= 1 and s.lobby >= 3:
+		b.append({"label": "Poproś %s o poparcie na zastępcę %s (poparcie: %d, plotki: %d)" % [G.nm("jol_short"), G.nm("boz"), s.lobby, s.rumors], "cls": "gold", "cb": func(): outcome("deputy")})
+	b.append({"label": "Poproś o awans (masz %d, wymagane %d)" % [int(raise_score()), int(NEED_PROMO)], "cls": "gold", "cb": func(): outcome("promo")})
+	b.append({"label": "Przeczekaj i nie ruszaj niczego", "cls": "", "cb": func(): outcome("wait")})
+	var rel_txt := "%s: %d · %s: %d · %s: %d · %s: %d · %s: %d" % [G.nm("tad"), s.rel.tad, G.nm("wio"), s.rel.wio, G.nm("pio"), s.rel.pio, G.nm("boz"), s.rel.boz, G.nm("fil"), s.rel.fil]
+	G.modal({"title": "Koniec tygodnia – rozdroże", "text": rem + "Tydzień %d z %d za Tobą. Zadowolenie %s: %d/100, ocena hotelu ★ %.2f, plotek o Tobie: %d, haków na %s: %d.\nRelacje (−5…+5): %s.\nCo teraz?" % [s.week, MAX_WEEKS, G.nm("jol_short"), int(s.jol), G.rating(), s.rumors, G.nm("boz"), s.evidence, rel_txt], "buttons": b})
+
+static func outcome(path: String) -> void:
+	var s: Dictionary = G.S
+	match path:
+		"results":
+			next_week("Stawiasz na wyniki. Tydzień mija bez awansu, ale bez dymu.", "Kolejny tydzień")
+		"deputy":
+			if s.rumors <= 2 and s.rel.boz >= -3 and s.jol >= 60: ending("deputy_love")
+			elif s.rumors >= 3: ending("scandal")
+			else: next_week("Jolanta: „Panie Arku, na razie nie mam argumentów, żeby przekonać zarząd. Plotki i Bożena nie pomagają.”", "Poparcie: jeszcze nie")
+		"promo":
+			if raise_score() >= NEED_PROMO and s.jol >= 55: ending("promoted")
+			else: next_week("Jolanta patrzy w tablet. Wynik %d, wymagane %d. Awansu nie będzie." % [int(raise_score()), int(NEED_PROMO)], "Awans: jeszcze nie")
+		"raise":
+			if raise_score() >= NEED_RAISE:
+				G.modal({"title": "Podwyżka!", "text": "%s długo patrzyła w tablet. „Panie %s, liczby się zgadzają. Proszę nie traktować tego jako precedensu. I proszę pamiętać: teraz będę oczekiwać więcej.”\nPodwyżka o 400 zł brutto. Od jutra Jolanta bardziej pilnuje wyników (kary ×1,3, wyższe cele) i będzie to wypominać." % [G.nm("jol_short"), G.nm("me_voc")],
+					"buttons": [{"label": "Zacznij tydzień %d ▶" % (s.week + 1), "cls": "gold", "id": "nextday", "cb": func():
+						G.S.raised = true
+						G.S.week += 1
+						G.S.day += 1
+						G.start_day()}]})
+			else: next_week("Jolanta: wynik %d, wymagane %d. Podwyżki nie będzie." % [int(raise_score()), int(NEED_RAISE)], "Podwyżki nie będzie")
+		"intrigue":
+			var p: float = clampf(0.35 + 0.2 * s.evidence - 0.1 * maxf(0, s.rel.boz) - 0.05 * s.rumors, 0.1, 0.9)
+			if randf() < p: ending("boz_out")
+			else: ending("intrigue_fail")
+		"tadek":
+			if s.rel.tad >= 4 and s.evidence >= 1: ending("tadek_reception")
+			elif s.jol < 50: ending("tadek_director")
+			else: ending("tadek_ally")
+		_:
+			if s.rumors >= 2 and s.rel.boz <= 0: ending("fired_by_boz")
+			elif s.jol >= 55: ending("stay")
+			else: ending("plan")
+
+const ENDS := {
+	"raise": ["Podwyżka!", "Jolanta długo patrzyła w tablet. „Panie Arku, liczby się zgadzają. Proszę nie traktować tego jako precedensu.” Podwyżka o 400 zł brutto i obietnica rozmowy o awansie."],
+	"raise_no": ["Podwyżki nie będzie", "Jolanta: „Panie Arku, pan tylko o tych pieniądzach, też bym chciała dostać podwyżkę. Wróćmy do rozmowy, jak ADR i opinie będą lepsze.” Wychodzisz z pomysłem na kolejny tydzień."],
+	"scandal": ["Plotki robią swoje", "Piotr był wszędzie, Bożena wszystko widziała, a Jolanta nagle nie pamięta, że kogokolwiek zapraszała do gabinetu. HR rozmawia z Tobą w cztery oczy. Wychodzisz z kartonem i resztką godności. Piotr macha mopem na pożegnanie."],
+	"deputy_love": ["Zastępca Bożeny (z poparciem Jolanty)", "Jolanta przy całym zespole: „Panie Arku, proponuję pana na zastępcę.” Bożena uśmiecha się jak po zjedzeniu cytryny. Wszyscy wiedzą, skąd to poparcie, i wszyscy udają, że nie wiedzą."],
+	"quit": ["Odchodzisz", "Cztery tygodnie, brak perspektyw i rozwoju. Zdejmujesz plakietkę, kładziesz ją przy kluczach i mówisz „dziękuję”. Piotr macha mopem na pożegnanie. W kieszeni masz już wizytówkę z Wawelu."],
+	"fired": ["Zwolniony", "Jolanta spokojnie wyjaśniła, że „to nie jest decyzja osobista, tylko decyzja o RevPAR-ze”. Zostawiasz plakietkę i odchodzisz w stronę Plant."],
+	"fired_by_boz": ["Zwolniony przez Bożenę", "Plotki, drobne wpadki i brak sojuszników zrobiły swoje. Bożena podpisała wypowiedzenie, nie odrywając oczu od filmiku z kotkami."],
+	"promoted": ["Awans: zastępca kierowniczki recepcji", "Jolanta, przy całym zespole: „Mamy nowego zastępcę.” Bożena klaszcze z uśmiechem, który mówi „pożałujesz”. (Akt II: grafik, ludzie i budżet – w następnej wersji.)"],
+	"stay": ["Zostajesz na recepcji", "Jolanta: „Dobra robota. Ale w styczniu chcę zobaczyć lepszy ADR.” To brzmi jak pochwała, więc bierzesz ją."],
+	"plan": ["Plan naprawczy", "Dostajesz dokument „Plan poprawy wyników recepcji”, kolejny tydzień zmian i spotkanie z Jolantą w każdy poniedziałek."],
+	"boz_out": ["Bożena odchodzi, Ty awansujesz", "Zdjęcia, notatki i dobrze wybrany moment. Bożena „zdecydowała się na nowe wyzwania”, a Ty zostajesz kierownikiem recepcji. Wszyscy udają, że to był przypadek."],
+	"intrigue_fail": ["Intryga wyszła na jaw", "Bożena miała więcej sojuszników, niż myślałeś. Zostajesz wezwany do HR-u, a hotel jest za mały, żeby się schować."],
+	"tadek_ally": ["Sojusz z Tadkiem", "Tadek zaczyna naprawiać rzeczy, zanim się zepsują. Hotel działa lepiej, a Ty masz najlepszego sojusznika w budynku. Bożena patrzy podejrzliwie."],
+	"tadek_director": ["Era Tadka: dyrektor sprzedaży", "Po zmianie warty Tadek zostaje dyrektorem sprzedaży. Pierwsza decyzja: „Ceny? Zawsze takie były, po co zmieniać”. Hotel upada powoli, ale z klimatem."],
+	"tadek_reception": ["Era Tadka: kierownik recepcji", "Bożena odchodzi, Tadek przejmuje recepcję. Nikt już niczego nie naprawia, bo „przecież działa”. W lobby pachnie farbą i wiecznością."],
+}
+
+static func ending(kind: String) -> void:
+	var s: Dictionary = G.S
+	var e: Array = ENDS[kind]
+	var tbl: Array = []
+	for x in s.hist: tbl.append(["Doba %d (%s)" % [x.day, D.SEASONS[x.season].n], "obł. %d%% · ADR %s · RevPAR %s" % [int(round(x.occ * 100)), U.zl(x.adr), U.zl(x.revpar)], "pos" if x.jolD >= 0 else "neg"])
+	G.modal({"title": e[0], "text": e[1] + "\n\nZadowolenie Jolanty: %d/100 · Ocena hotelu: ★ %.2f (%d opinii). Prowizje (Twoje): %s." % [int(s.jol), G.rating(), int(s.rn), U.zl(s.kick)], "table": tbl,
+		"buttons": [{"label": "Zagraj ponownie", "cb": func(): G.new_game(), "cls": "gold", "id": "again"}]})

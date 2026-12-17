@@ -1,0 +1,1497 @@
+[
+ {
+  "id": "stag",
+  "title": "Wieczór kawalerski",
+  "nat": "GB",
+  "fem": false,
+  "wallet": "mid",
+  "hint": "Koszulki „DAVE’S LAST NIGHT OF FREEDOM”. Jeden z nich śpiewa.",
+  "say": "„Heeey mate! Sześciu nas, wieczór kawalerski Dave’a! Trzy pokoje, dwie noce, będziemy cisi jak myszki. Obiecujemy!” (w tle: „Sweet Caroline”)",
+  "options": [
+   {
+    "label": "Sprzedaj 3× Standard w cenie katalogowej, depozyt 600 zł",
+    "cls": "good",
+    "outcomes": [
+     {
+      "p": 0.55,
+      "sell": {
+       "type": "STD",
+       "qty": 3,
+       "nights": 2,
+       "rate_mul": 1.0,
+       "name": "Grupa Dave’a",
+       "wallet": "mid"
+      },
+      "txt": "Sprzedano {n} pokoje na 2 noce w pełnej cenie. Panowie obiecują ciszę, depozyt trzyma ich w ryzach.",
+      "sat": 7,
+      "jol": 4,
+      "tags": [
+       "price"
+      ]
+     },
+     {
+      "p": 0.45,
+      "sell": {
+       "type": "STD",
+       "qty": 3,
+       "nights": 2,
+       "rate_mul": 1.0,
+       "name": "Grupa Dave’a",
+       "wallet": "mid"
+      },
+      "txt": "Sprzedano {n} pokoje na 2 noce w pełnej cenie. Czuję, że jeszcze o nich usłyszymy w nocy.",
+      "sat": 7,
+      "jol": 4,
+      "tags": [
+       "price"
+      ],
+      "later": "noise"
+     }
+    ]
+   },
+   {
+    "label": "Rabat 15%, bez depozytu – „jesteście spoko”",
+    "outcomes": [
+     {
+      "p": 0.6,
+      "sell": {
+       "type": "STD",
+       "qty": 3,
+       "nights": 2,
+       "rate_mul": 0.85,
+       "name": "Grupa Dave’a",
+       "wallet": "mid"
+      },
+      "txt": "Sprzedano {n} pokoje z rabatem. Rano pokojowa znalazła rozbite lustro i przebitą ścianę (−900 zł).",
+      "rev": -900,
+      "sat": 9,
+      "jol": -4,
+      "tags": [
+       "cheap"
+      ],
+      "later": "noise",
+      "deep": 1
+     },
+     {
+      "p": 0.4,
+      "sell": {
+       "type": "STD",
+       "qty": 3,
+       "nights": 2,
+       "rate_mul": 0.85,
+       "name": "Grupa Dave’a",
+       "wallet": "mid"
+      },
+      "txt": "Sprzedano {n} pokoje z rabatem. Panowie byli nawet mili.",
+      "sat": 9,
+      "jol": 1,
+      "tags": [
+       "cheap"
+      ],
+      "deep": 1
+     }
+    ]
+   },
+   {
+    "label": "Odmów: „Nie przyjmujemy wieczorów kawalerskich”",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "txt": "Odmówiłeś. Dave i koledzy poszli do hotelu naprzeciwko, śpiewając Ci pod oknem.",
+      "sat": 3,
+      "jol": -3,
+      "tags": [
+       "rude"
+      ],
+      "lost": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "influencer",
+  "title": "Influencerka",
+  "fem": true,
+  "age": 26,
+  "wallet": "mid",
+  "hint": "Ring light w torebce i telefon na selfie-sticku.",
+  "say": "„Cześć! Jestem @kasia.travels, mam 240 tysięcy obserwujących. Zrobię rolkę o waszym hotelu – za nocleg w Suite, oczywiście barter!”",
+  "init": {
+   "real": 0.3
+  },
+  "options": [
+   {
+    "label": "Poproś o media kit i sprawdź profil",
+    "reveal": "real",
+    "set": "chk",
+    "t": "Profil zweryfikowany: 241 tys. obserwujących, zasięgi imponujące.",
+    "f": "Profil: 3 247 obserwujących. „240 tysięcy” to chyba pomyłka w kropce.",
+    "pat": 8,
+    "hide_if": "chk"
+   },
+   {
+    "label": "Barter: Suite Wawel na 1 noc",
+    "outcomes": [
+     {
+      "when": {
+       "chk": true,
+       "real": true
+      },
+      "sell": {
+       "type": "APT",
+       "qty": 1,
+       "nights": 1,
+       "rate_mul": 0.0,
+       "name": "Barter @kasia.travels",
+       "wallet": "mid"
+      },
+      "txt": "Rolka z Twojego hotelu poszła viralem! Rezerwacje rosną, Jolanta jest zachwycona.",
+      "sat": 10,
+      "jol": 6,
+      "tags": [
+       "kind",
+       "upgrade"
+      ],
+      "always": true,
+      "buzz": 1
+     },
+     {
+      "when": {
+       "chk": true,
+       "real": false
+      },
+      "sell": {
+       "type": "APT",
+       "qty": 1,
+       "nights": 1,
+       "rate_mul": 0.0,
+       "name": "Barter @kasia.travels",
+       "wallet": "mid"
+      },
+      "txt": "Rolka dostała 11 lajków. Suite o wartości 860 zł poszedł za darmo. Jolanta nie jest zadowolona.",
+      "sat": 8,
+      "jol": -6,
+      "tags": [
+       "upgrade"
+      ],
+      "free_up": 1
+     },
+     {
+      "when": {
+       "chk": false
+      },
+      "p": 0.25,
+      "sell": {
+       "type": "APT",
+       "qty": 1,
+       "nights": 1,
+       "rate_mul": 0.0,
+       "name": "Barter @kasia.travels",
+       "wallet": "mid"
+      },
+      "txt": "Wyszło na jaw, że konto jest prawdziwe. Rolka poszła viralem!",
+      "sat": 10,
+      "jol": 6,
+      "tags": [
+       "kind",
+       "upgrade"
+      ],
+      "always": true,
+      "buzz": 1
+     },
+     {
+      "when": {
+       "chk": false
+      },
+      "p": 0.75,
+      "sell": {
+       "type": "APT",
+       "qty": 1,
+       "nights": 1,
+       "rate_mul": 0.0,
+       "name": "Barter @kasia.travels",
+       "wallet": "mid"
+      },
+      "txt": "Rolka dostała 11 lajków. Suite o wartości 860 zł poszedł za darmo. Jolanta nie jest zadowolona.",
+      "sat": 8,
+      "jol": -6,
+      "tags": [
+       "upgrade"
+      ],
+      "free_up": 1
+     }
+    ]
+   },
+   {
+    "label": "Stawka influencerska: Superior −30%",
+    "outcomes": [
+     {
+      "p": 0.5,
+      "sell": {
+       "type": "SUP",
+       "qty": 1,
+       "nights": 1,
+       "rate_mul": 0.7,
+       "name": "@kasia.travels",
+       "wallet": "mid"
+      },
+      "txt": "Zgodziła się na Superior ze zniżką. Rolka wyjdzie w przyszłym tygodniu.",
+      "sat": 8,
+      "jol": 0,
+      "tags": [
+       "cheap"
+      ],
+      "deep": 1
+     },
+     {
+      "p": 0.5,
+      "txt": "„Za rabat? Ja pracuję za ekspozycję!” – wyszła obrażona.",
+      "sat": 4,
+      "jol": 0,
+      "tags": [
+       "price"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Odmów grzecznie",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "txt": "Odmówiłeś. Influencerka nagrała story o „niegościnnym hotelu w Krakowie”.",
+      "sat": 3,
+      "jol": -1,
+      "tags": [
+       "rude"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hair",
+  "title": "Reklamacja: włos w łazience",
+  "fem": true,
+  "wallet": "mid",
+  "hint": "Trzyma w dłoni coś w folii. Pewnie dowód.",
+  "say": "„Znalazłam WŁOS w łazience. Jeden. Obrzydliwe! Żądam zwrotu za dwie noce (760 zł) i rekompensaty!”",
+  "init": {
+   "serial": 0.6
+  },
+  "options": [
+   {
+    "label": "Sprawdź historię gościa w systemie",
+    "reveal": "serial",
+    "set": "chk",
+    "t": "Notatka sieciowa: ta sama osoba reklamowała już trzy hotele. Zawsze włos, zawsze 100% zwrotu.",
+    "f": "Brak wcześniejszych reklamacji. Pani wygląda na szczerze zniesmaczoną.",
+    "pat": 8,
+    "hide_if": "chk"
+   },
+   {
+    "label": "Pełny zwrot 760 zł",
+    "outcomes": [
+     {
+      "txt": "Zwróciłeś całość. Pani zachwycona. Szkoda, że hotel zapłacił za dwie noce, których „nie było”.",
+      "rev": -760,
+      "sat": 9.5,
+      "jol": -4,
+      "tags": [
+       "refund",
+       "kind"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "25% rabatu i przeprosiny",
+    "outcomes": [
+     {
+      "when": {
+       "serial": true
+      },
+      "txt": "Zaoferowałeś 25% zniżki. Pani przyjęła w milczeniu.",
+      "rev": -190,
+      "sat": 6,
+      "jol": 0,
+      "tags": [
+       "refund",
+       "fair"
+      ]
+     },
+     {
+      "when": {
+       "serial": false
+      },
+      "txt": "Zaoferowałeś 25% zniżki. Pani przyjęła z ulgą.",
+      "rev": -190,
+      "sat": 8,
+      "jol": 0,
+      "tags": [
+       "refund",
+       "fair"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Uprzejma odmowa: pokój sprawdzony przez housekeeping",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "when": {
+       "serial": true,
+       "chk": true
+      },
+      "txt": "Odmówiłeś, a pani rzuciła włosem w ladę i wyszła. Na czacie recepcjonistów hotelu zostajesz bohaterem.",
+      "sat": 3,
+      "jol": 4,
+      "tags": [
+       "fair"
+      ]
+     },
+     {
+      "when": {
+       "serial": true,
+       "chk": false
+      },
+      "txt": "Odmówiłeś, a pani rzuciła włosem w ladę i wyszła.",
+      "sat": 3,
+      "jol": 1,
+      "tags": [
+       "fair"
+      ]
+     },
+     {
+      "when": {
+       "serial": false
+      },
+      "txt": "Odmówiłeś szczerze oburzonej pani. To była zła ocena sytuacji.",
+      "sat": 2,
+      "jol": -2,
+      "tags": [
+       "fair",
+       "refund"
+      ],
+      "err": true
+     }
+    ]
+   }
+  ],
+  "phase": "morning"
+ },
+ {
+  "id": "fakebooking",
+  "title": "Fałszywa rezerwacja",
+  "fem": true,
+  "age": 63,
+  "wallet": "mid",
+  "hint": "Płakać chce, ale się trzyma. Torebka mocno przyciśnięta do boku.",
+  "say": "„Zapłaciłam z góry przez internet 2100 zł, mam potwierdzenie w telefonie… Pan nie widzi rezerwacji? Jak to nie widzi?!”",
+  "docs": [
+   {
+    "t": "paper",
+    "title": "TELEFON: booking-indigo-krakow-deals.com",
+    "rows": [
+     [
+      "Płatność przyjęta",
+      "2 100,00 zł",
+      false
+     ],
+     [
+      "Hotel",
+      "Indigo Krakow Old Town*",
+      false
+     ],
+     [
+      "*",
+      "strona nie należy do hotelu",
+      true
+     ]
+    ]
+   }
+  ],
+  "options": [
+   {
+    "label": "Sprawdź w systemie",
+    "info": "Brak rezerwacji. Strona nie należy do hotelu – to oszustwo „na hotel”.",
+    "set": "chk",
+    "hide_if": "chk"
+   },
+   {
+    "label": "Pokój gratis na 3 noce z własnej kieszeni hotelu",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 3,
+       "rate_mul": 0.0,
+       "name": "Pani Zofia (gratis)",
+       "wallet": "mid"
+      },
+      "txt": "Dałeś pokój za darmo. Pani się rozpłakała, ale Jolanta niekoniecznie jest wzruszona.",
+      "sat": 10,
+      "jol": -5,
+      "tags": [
+       "kind"
+      ],
+      "always": true
+     }
+    ]
+   },
+   {
+    "label": "Pokój −30% + pomoc w zgłoszeniu do banku i na policję",
+    "cls": "good",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 3,
+       "rate_mul": 0.7,
+       "name": "Pani Zofia",
+       "wallet": "mid"
+      },
+      "txt": "Zgłosiliście oszustwo razem, pani dostała pokój ze zniżką. Wielkie dzięki.",
+      "sat": 9,
+      "jol": 3,
+      "tags": [
+       "kind",
+       "fair"
+      ],
+      "always": true,
+      "deep": 1
+     }
+    ]
+   },
+   {
+    "label": "Pokój w cenie katalogowej + pomoc w zgłoszeniu",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 3,
+       "rate_mul": 1.0,
+       "name": "Pani Zofia",
+       "wallet": "mid"
+      },
+      "txt": "Sprzedałeś pokój w pełnej cenie i pomogłeś zgłosić oszustwo.",
+      "sat": 7.5,
+      "jol": 3,
+      "tags": [
+       "fair"
+      ],
+      "always": true
+     }
+    ]
+   },
+   {
+    "label": "„To nie nasz problem, proszę iść na policję”",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "txt": "Odesłałeś ją z kwitkiem. Pani wyszła z walizką w grudniowy wieczór, a w Google wyląduje poruszająca opinia.",
+      "sat": 1,
+      "jol": -3,
+      "tags": [
+       "kind",
+       "rude"
+      ],
+      "always": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ex",
+  "title": "Prośba o numer pokoju",
+  "fem": false,
+  "wallet": "mid",
+  "hint": "Garnitur pognieciony, podkrążone oczy, pluszowy miś w ręku.",
+  "say": "„Dzień dobry. Moja żona zatrzymała się u Państwa – Joanna Wrona. Muszę jej oddać dokumenty dziecka. Proszę tylko podać numer pokoju.”",
+  "options": [
+   {
+    "label": "Podaj numer pokoju",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "p": 0.55,
+      "txt": "To był mąż objęty zakazem zbliżania. Policja, kontrola RODO i wściekła gościni. Dramat.",
+      "sat": 1,
+      "jol": -14,
+      "tags": [
+       "privacy"
+      ],
+      "always": true,
+      "incident": 1,
+      "err": true
+     },
+     {
+      "p": 0.45,
+      "txt": "Skończyło się dobrze, ale złamałeś zasady ochrony danych gości.",
+      "sat": 6,
+      "jol": -4,
+      "tags": [
+       "privacy"
+      ],
+      "err": true
+     }
+    ]
+   },
+   {
+    "label": "Odmów numeru i zadzwoń do pokoju",
+    "cls": "good",
+    "outcomes": [
+     {
+      "txt": "Zadzwoniłeś do pokoju. Pani zeszła po kilku minutach – bez słów, ale z wymownym spojrzeniem. Dyskrecja zachowana.",
+      "sat": 6.5,
+      "jol": 3,
+      "tags": [
+       "privacy"
+      ],
+      "no_review": true
+     }
+    ]
+   },
+   {
+    "label": "Zaproponuj przekazanie koperty z dokumentami",
+    "cls": "good",
+    "outcomes": [
+     {
+      "txt": "Zostawiłeś kopertę w depozycie, a pani ją odebrała. Profesjonalnie i bez ryzyka.",
+      "sat": 7.5,
+      "jol": 4,
+      "tags": [
+       "privacy"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Wezwij ochronę",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "txt": "Ochrona zrobiła scenę. Mężczyzna wyszedł wstrząśnięty. Niepotrzebna eskalacja.",
+      "sat": 2,
+      "jol": -1,
+      "tags": [
+       "rude"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "noise",
+  "title": "Skarga na hałas",
+  "time": "01:10",
+  "wallet": "rich",
+  "hint": "Hotelowy szlafrok i wściekłość w oczach.",
+  "say": "„Jest pierwsza w nocy, a w 312 trwa impreza! Nie śpię od północy. Płacę za ciszę w sercu Krakowa!”",
+  "options": [
+   {
+    "label": "Zadzwoń do pokoju 312 z ostrzeżeniem",
+    "outcomes": [
+     {
+      "p": 0.55,
+      "txt": "Rozmowa pomogła. W 312 ucichło.",
+      "sat": 6.5,
+      "jol": 0,
+      "tags": [
+       "noise"
+      ]
+     },
+     {
+      "p": 0.45,
+      "txt": "Zignorowali telefon. Impreza trwa.",
+      "sat": 3,
+      "jol": -1,
+      "tags": [
+       "noise"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Idź osobiście z ochroną",
+    "cls": "good",
+    "outcomes": [
+     {
+      "txt": "Ochrona i Ty wyprowadziliście imprezę z korytarza. Cisza wróciła.",
+      "sat": 8,
+      "jol": 1,
+      "tags": [
+       "noise"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Przenieś skarżącego do cichego pokoju",
+    "need_free": "any",
+    "need_msg": "Hotel jest pełny – nie ma gdzie przenieść gościa.",
+    "outcomes": [
+     {
+      "txt": "Przeniosłeś gościa do spokojnego skrzydła. Śpi jak niemowlę.",
+      "sat": 9,
+      "jol": 0,
+      "tags": [
+       "noise",
+       "kind"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Zaproponuj 30% rabatu",
+    "outcomes": [
+     {
+      "txt": "Rabat załagodził sytuację, ale nie dał ciszy.",
+      "rev": -140,
+      "sat": 7.5,
+      "jol": -1,
+      "tags": [
+       "refund"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "vip",
+  "title": "VIP – IHG Platinum",
+  "wallet": "rich",
+  "nat": "DE",
+  "hint": "Platynowa karta lojalnościowa. Mówi cicho, ale wszyscy słuchają.",
+  "say": "„Dobry wieczór. Rezerwacja na nazwisko Haddad, Standard Queen. IHG Platinum. Państwo zapewne mają coś… odpowiedniego.” (Telefon wibruje: Jolanta – „VIP! Suite! Nie zawiedź mnie.”)",
+  "options": [
+   {
+    "label": "Upgrade do Suite Wawel gratis",
+    "cls": "good",
+    "need_free": "APT",
+    "need_msg": "Suite zajęte albo niegotowe – wymyśl coś innego.",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "APT",
+       "qty": 1,
+       "nights": 2,
+       "rate_of": "STD",
+       "rate_mul": 1.0,
+       "name": "Haddad (VIP)",
+       "wallet": "rich"
+      },
+      "txt": "Suite gratis dla Platinum. Pan Haddad zachwycony, Jolanta kiwa głową z uznaniem.",
+      "sat": 10,
+      "jol": 6,
+      "tags": [
+       "upgrade",
+       "kind"
+      ],
+      "always": true
+     }
+    ]
+   },
+   {
+    "label": "Upgrade do Deluxe gratis",
+    "need_free": "PRM",
+    "need_msg": "Deluxe zajęte albo niegotowe.",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "PRM",
+       "qty": 1,
+       "nights": 2,
+       "rate_of": "STD",
+       "rate_mul": 1.0,
+       "name": "Haddad (VIP)",
+       "wallet": "rich"
+      },
+      "txt": "Deluxe z widokiem na Stare Miasto. Dobrze, ale „czy to najlepsze, co macie?”",
+      "sat": 8.5,
+      "jol": 2,
+      "tags": [
+       "upgrade"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Sprzedaj Suite z dopłatą 200 zł/noc",
+    "need_free": "APT",
+    "need_msg": "Suite zajęte albo niegotowe.",
+    "outcomes": [
+     {
+      "p": 0.6,
+      "sell": {
+       "type": "APT",
+       "qty": 1,
+       "nights": 2,
+       "rate_of": "STD",
+       "rate_mul": 1.0,
+       "rate_add": 200,
+       "name": "Haddad (VIP)",
+       "wallet": "rich"
+      },
+      "txt": "Pan Haddad przyjął dopłatę bez mrugnięcia okiem. To jest sprzedaż.",
+      "sat": 8,
+      "jol": 4,
+      "tags": [
+       "price"
+      ],
+      "upsell": 1
+     },
+     {
+      "p": 0.4,
+      "txt": "„Platinum i dopłata? Poważnie?” Zgłosił skargę do IHG.",
+      "sat": 3,
+      "jol": -3,
+      "tags": [
+       "price"
+      ],
+      "always": true
+     }
+    ]
+   },
+   {
+    "label": "Standard + butelka wina (−120 zł)",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 2,
+       "rate_mul": 1.0,
+       "name": "Haddad (VIP)",
+       "wallet": "rich"
+      },
+      "txt": "Gość dostał Standard i wino. Skinął głową. „Rozumiem. Zapamiętam.”",
+      "rev": -120,
+      "sat": 6,
+      "jol": -3,
+      "tags": [
+       "upgrade"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "americans",
+  "title": "Podróż do korzeni",
+  "nat": "US",
+  "age": 72,
+  "wallet": "mid",
+  "hint": "Starsza para z mapą Kazimierza i starą fotografią w dłoni.",
+  "say": "„Hello! Our grandfather had a tailor shop on Szeroka Street before the war. We came all this way to see where he lived. We booked a Standard for three nights.”",
+  "options": [
+   {
+    "label": "Upgrade gratis do Deluxe z widokiem",
+    "cls": "good",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "PRM",
+       "qty": 1,
+       "nights": 3,
+       "rate_of": "STD",
+       "rate_mul": 0.9,
+       "name": "Państwo Cohen",
+       "wallet": "mid"
+      },
+      "txt": "Pokój z widokiem na Stare Miasto. Pani Cohen płakała ze wzruszenia, pan Cohen pokazywał zdjęcie dziadka każdemu mijającemu gościowi.",
+      "sat": 10,
+      "jol": -1,
+      "tags": [
+       "upgrade",
+       "kind"
+      ],
+      "always": true,
+      "free_up": 1
+     }
+    ]
+   },
+   {
+    "label": "Standard + ręcznie narysowana mapa Kazimierza",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 3,
+       "rate_mul": 0.9,
+       "name": "Państwo Cohen",
+       "wallet": "mid"
+      },
+      "txt": "Zaznaczyłeś na mapie synagogi, Szeroką i najlepsze zapiekanki. Zachwyt.",
+      "sat": 8.5,
+      "jol": 2,
+      "tags": [
+       "kind"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Prywatny spacer po Kazimierzu (240 zł)",
+    "outcomes": [
+     {
+      "p": 0.7,
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 3,
+       "rate_mul": 0.9,
+       "name": "Państwo Cohen",
+       "wallet": "mid"
+      },
+      "txt": "Spacer wykupiony! Dziadek byłby dumny.",
+      "rev": 240,
+      "sat": 9,
+      "jol": 4,
+      "tags": [
+       "kind"
+      ],
+      "upsell": 1
+     },
+     {
+      "p": 0.3,
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 3,
+       "rate_mul": 0.9,
+       "name": "Państwo Cohen",
+       "wallet": "mid"
+      },
+      "txt": "Grzecznie odmówili, wolą iść sami.",
+      "sat": 7,
+      "jol": 0,
+      "tags": [
+       "kind"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Zamelduj bez ceregieli",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 3,
+       "rate_mul": 0.9,
+       "name": "Państwo Cohen",
+       "wallet": "mid"
+      },
+      "txt": "Zameldowanie zgodne z procedurą. Mało wspomnień.",
+      "sat": 6.5,
+      "jol": 0,
+      "tags": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "drunk",
+  "title": "Gość bez klucza",
+  "time": "03:05",
+  "wallet": "mid",
+  "hint": "Zapach ginu z dwóch metrów. Uśmiecha się rozbrajająco.",
+  "say": "„Paaanie… nie mam kluuucza… pokój… numer… no taki… z… cztery? Jestem gościem, serio!”",
+  "options": [
+   {
+    "label": "Sprawdź dokument i dane w systemie",
+    "cls": "good",
+    "outcomes": [
+     {
+      "txt": "Dokument się zgadzał, nowy klucz wydany. Gość wymamrotał „dziękuję, jak brat”.",
+      "sat": 7,
+      "jol": 2,
+      "tags": [
+       "secure"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Wydaj klucz do „czegoś na 4” bez sprawdzania",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "p": 0.5,
+      "txt": "To nie był gość! Facet z baru wszedł do cudzego pokoju. Policja, awantura, reklamacja.",
+      "sat": 1,
+      "jol": -12,
+      "tags": [
+       "secure"
+      ],
+      "always": true,
+      "incident": 1,
+      "err": true
+     },
+     {
+      "p": 0.5,
+      "txt": "Poszło dobrze. Los Ci sprzyjał.",
+      "sat": 6,
+      "jol": -3,
+      "tags": [
+       "secure"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Odprowadź go do pokoju",
+    "cls": "good",
+    "outcomes": [
+     {
+      "txt": "Odprowadziłeś, sprawdziłeś po drodze dane i położyłeś go do łóżka (w butach). Mistrz hotelarstwa.",
+      "sat": 9,
+      "jol": 1,
+      "tags": [
+       "kind",
+       "secure"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Zamów taxi i odeślij",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "txt": "Wyrzuciłeś zameldowanego gościa na ulicę w grudniu o trzeciej w nocy. Pani z Google już pisze.",
+      "sat": 2,
+      "jol": -1,
+      "tags": [
+       "rude"
+      ],
+      "always": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cashnote",
+  "title": "Płatność gotówką",
+  "wallet": "budget",
+  "hint": "Kładzie na ladzie plik banknotów jak na filmie.",
+  "say": "„Biorę pokój na dwie noce, płacę gotówką. Dwa tysiące, same dwusetki, od razu.” (kładzie 10 banknotów)",
+  "init": {
+   "fake": 0.5
+  },
+  "options": [
+   {
+    "label": "Sprawdź banknoty lampą UV",
+    "reveal": "fake",
+    "set": "chk",
+    "t": "Dwa banknoty nie mają znaku wodnego i paska UV. To fałszywki!",
+    "f": "Wszystkie banknoty prawdziwe.",
+    "pat": 6,
+    "hide_if": "chk"
+   },
+   {
+    "label": "Przyjmij gotówkę i zamelduj",
+    "outcomes": [
+     {
+      "when": {
+       "fake": true,
+       "chk": false
+      },
+      "txt": "Bank wykrył fałszywe banknoty przy wpłacie. Strata 400 zł i wizyta policji.",
+      "rev": -400,
+      "sat": 6,
+      "jol": -6,
+      "tags": [
+       "secure"
+      ],
+      "incident": 1,
+      "err": true
+     },
+     {
+      "when": {
+       "fake": true,
+       "chk": true
+      },
+      "say": "Nie przyjmiesz przecież fałszywek! Wezwij policję albo odmów."
+     },
+     {
+      "when": {
+       "fake": false
+      },
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 2,
+       "rate_mul": 1.0,
+       "name": "Gość gotówkowy",
+       "wallet": "budget"
+      },
+      "txt": "Gotówka prawdziwa, pokój sprzedany w pełnej cenie.",
+      "sat": 7,
+      "jol": 2,
+      "tags": [
+       "price"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Poproś o płatność kartą zamiast gotówki",
+    "outcomes": [
+     {
+      "when": {
+       "fake": true
+      },
+      "txt": "Gość nagle sobie przypomniał o spotkaniu i zniknął z banknotami. Ciekawe, dlaczego.",
+      "sat": 3,
+      "jol": 1,
+      "tags": [
+       "secure"
+      ],
+      "no_review": true
+     },
+     {
+      "when": {
+       "fake": false
+      },
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 2,
+       "rate_mul": 1.0,
+       "name": "Gość gotówkowy",
+       "wallet": "budget"
+      },
+      "txt": "Zapłacił kartą bez słowa sprzeciwu.",
+      "sat": 6,
+      "jol": 1,
+      "tags": []
+     }
+    ]
+   },
+   {
+    "label": "Wezwij policję (fałszywe banknoty)",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "when": {
+       "fake": true,
+       "chk": true
+      },
+      "txt": "Policja zatrzymała pana z fałszywkami. Dobra robota.",
+      "sat": 3,
+      "jol": 5,
+      "tags": [
+       "secure"
+      ],
+      "no_review": true
+     },
+     {
+      "when": {
+       "fake": true,
+       "chk": false
+      },
+      "txt": "Policja przyjechała, ale bez sprawdzenia banknoty okazały się… fałszywe. Szczęście. Pan zniknął w międzyczasie.",
+      "sat": 3,
+      "jol": 2,
+      "tags": [
+       "secure"
+      ],
+      "no_review": true
+     },
+     {
+      "when": {
+       "fake": false
+      },
+      "txt": "Policja przyjechała, banknoty okazały się prawdziwe. Wstyd.",
+      "sat": 1,
+      "jol": -5,
+      "tags": [
+       "rude"
+      ],
+      "always": true,
+      "err": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "blackmail",
+  "title": "Szantaż opinią",
+  "wallet": "mid",
+  "hint": "Telefon w dłoni jak broń.",
+  "say": "„Słuchajcie, grzecznie: śniadanie gratis i późny check-out do 16:00, albo dostaniecie jedną gwiazdkę. Znam się na tym – mam 800 opinii.”",
+  "options": [
+   {
+    "label": "Przyznaj gratisy (−79 zł)",
+    "outcomes": [
+     {
+      "txt": "Ustąpiłeś. Pan zadowolony, a zasada „szantaż się opłaca” zostaje w hotelu na długo.",
+      "rev": -79,
+      "sat": 8,
+      "jol": -3,
+      "tags": [
+       "kind"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Uprzejmie odmów",
+    "outcomes": [
+     {
+      "p": 0.45,
+      "txt": "Wystawił jedną gwiazdkę z komentarzem „szantażuje się mnie regulaminem”.",
+      "sat": 2,
+      "jol": -1,
+      "tags": [
+       "rude"
+      ],
+      "always": true
+     },
+     {
+      "p": 0.55,
+      "txt": "Odpuścił. Czasem wystarczy spokój.",
+      "sat": 6,
+      "jol": 1,
+      "tags": [
+       "fair"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Przypomnij zasady platformy, zapisz notatkę w PMS",
+    "cls": "good",
+    "outcomes": [
+     {
+      "p": 0.7,
+      "txt": "Wycofał się. Zgłoszona notatka trafiła do bazy ostrzeżeń.",
+      "sat": 6,
+      "jol": 2,
+      "tags": [
+       "fair"
+      ]
+     },
+     {
+      "p": 0.3,
+      "txt": "Opublikował 1★, ale platforma usunęła opinię jako próbę wymuszenia.",
+      "sat": 5,
+      "jol": 3,
+      "tags": [
+       "fair"
+      ],
+      "no_review": true
+     }
+    ]
+   }
+  ],
+  "phase": "morning"
+ },
+ {
+  "id": "couple",
+  "title": "Pokój na kilka godzin",
+  "wallet": "mid",
+  "hint": "Trzymają się za ręce i rozglądają.",
+  "say": "„Dzień dobry… czy możemy wynająć pokój na kilka godzin? Tylko do wieczora. Zapłacimy normalnie.”",
+  "options": [
+   {
+    "label": "Sprzedaj pakiet „Day Use” 3h za 220 zł",
+    "cls": "good",
+    "need_free": "any",
+    "need_msg": "Brak wolnego pokoju.",
+    "outcomes": [
+     {
+      "txt": "Pakiet Day Use sprzedany bez pytań i bez zbędnego uśmieszku. Dyskrecja doceniona.",
+      "rev": 220,
+      "sat": 8,
+      "jol": 2,
+      "tags": [
+       "privacy"
+      ],
+      "upsell": 1
+     }
+    ]
+   },
+   {
+    "label": "Sprzedaj pełną noc w Standardzie",
+    "outcomes": [
+     {
+      "sell": {
+       "type": "STD",
+       "qty": 1,
+       "nights": 1,
+       "rate_mul": 1.0,
+       "name": "Para",
+       "wallet": "mid"
+      },
+      "txt": "Zostali na noc w pełnej cenie. Rano zostawili napiwek dla pokojowej.",
+      "sat": 7,
+      "jol": 2,
+      "tags": [
+       "privacy"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Odmów: „To nie ten profil hotelu”",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "txt": "Odmówiłeś. Para wyszła zawstydzona. Zero przychodu.",
+      "sat": 3,
+      "jol": -1,
+      "tags": [
+       "rude",
+       "privacy"
+      ],
+      "lost": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lostbag",
+  "title": "Zagubiony plecak",
+  "fem": false,
+  "wallet": "mid",
+  "hint": "Zdyszany, ciągle patrzy na zegarek.",
+  "say": "„Wczoraj mieszkałem w 304. Zostawiłem plecak z laptopem. Proszę mi go wydać, spieszę się na pociąg!”",
+  "init": {
+   "owner": 0.5
+  },
+  "options": [
+   {
+    "label": "Poproś o dokument i opis zawartości",
+    "cls": "good",
+    "outcomes": [
+     {
+      "when": {
+       "owner": true
+      },
+      "txt": "Opis zgodny z plecakiem w depozycie. Wydałeś go właścicielowi.",
+      "sat": 8,
+      "jol": 2,
+      "tags": [
+       "secure",
+       "kind"
+      ]
+     },
+     {
+      "when": {
+       "owner": false
+      },
+      "txt": "Pan plątał się w zeznaniach i zniknął. Plecak zostaje w depozycie dla prawdziwego właściciela.",
+      "sat": 3,
+      "jol": 4,
+      "tags": [
+       "secure"
+      ],
+      "no_review": true
+     }
+    ]
+   },
+   {
+    "label": "Wydaj plecak bez weryfikacji",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "when": {
+       "owner": true
+      },
+      "txt": "Miałeś szczęście – to był właściciel.",
+      "sat": 7,
+      "jol": -2,
+      "tags": [
+       "secure"
+      ]
+     },
+     {
+      "when": {
+       "owner": false
+      },
+      "txt": "To nie był właściciel. Skradziony laptop gościa hotelu. Reklamacja, policja, Jolanta.",
+      "sat": 1,
+      "jol": -10,
+      "tags": [
+       "secure"
+      ],
+      "always": true,
+      "incident": 1,
+      "err": true
+     }
+    ]
+   },
+   {
+    "label": "Odmów: tylko policja / biuro rzeczy znalezionych",
+    "outcomes": [
+     {
+      "when": {
+       "owner": true
+      },
+      "txt": "Pan spóźnił się na pociąg i obiecał opinię.",
+      "sat": 3.5,
+      "jol": 1,
+      "tags": [
+       "secure"
+      ]
+     },
+     {
+      "when": {
+       "owner": false
+      },
+      "txt": "Pan prychnął i poszedł. Plecak bezpieczny.",
+      "sat": 4,
+      "jol": 1,
+      "tags": [
+       "secure"
+      ],
+      "no_review": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "skipper",
+  "title": "Wymeldowanie w pośpiechu",
+  "wallet": "mid",
+  "card_bad": true,
+  "hint": "Płaszcz, walizka, jedna noga w drzwiach.",
+  "say": "„Wymeldowanie, pokój 215. Szybko, taksówka czeka! Rachunek poproszę na firmę – mam umowę z hotelem… no, kolega ma.”",
+  "docs": [
+   {
+    "t": "paper",
+    "title": "RACHUNEK · pokój 215",
+    "rows": [
+     [
+      "Minibar",
+      "380 zł",
+      false
+     ],
+     [
+      "Room service",
+      "260 zł",
+      false
+     ],
+     [
+      "RAZEM",
+      "640 zł",
+      false
+     ],
+     [
+      "Uwaga",
+      "Brak danych firmy w systemie",
+      true
+     ]
+    ]
+   }
+  ],
+  "options": [
+   {
+    "label": "Zatrzymaj gościa i poproś o płatność (640 zł)",
+    "cls": "good",
+    "outcomes": [
+     {
+      "p": 0.65,
+      "txt": "Zapłacił rachunek, choć zerkając na zegarek.",
+      "rev": 640,
+      "sat": 5,
+      "jol": 1,
+      "tags": [
+       "wait"
+      ]
+     },
+     {
+      "p": 0.35,
+      "txt": "Odmówił płatności, rzucił walizkę i uciekł do taksówki. Rachunek został.",
+      "sat": 2,
+      "jol": -3,
+      "tags": [
+       "fair"
+      ],
+      "err": true
+     }
+    ]
+   },
+   {
+    "label": "Wystaw fakturę na firmę bez weryfikacji",
+    "outcomes": [
+     {
+      "p": 0.5,
+      "txt": "Firma okazała się prawdziwa i zapłaciła po tygodniu.",
+      "rev": 640,
+      "sat": 7,
+      "jol": 1,
+      "tags": []
+     },
+     {
+      "p": 0.5,
+      "txt": "Firma nie istnieje. 640 zł poszło w niebyt.",
+      "sat": 7,
+      "jol": -4,
+      "tags": [],
+      "err": true
+     }
+    ]
+   },
+   {
+    "label": "Poproś o dokument do depozytu i wezwij kierownika",
+    "outcomes": [
+     {
+      "p": 0.7,
+      "txt": "Presja zadziałała, gość zapłacił na miejscu.",
+      "rev": 640,
+      "sat": 3,
+      "jol": 2,
+      "tags": [
+       "rude",
+       "wait"
+      ]
+     },
+     {
+      "p": 0.3,
+      "txt": "Zostawił dokument fałszywy i zniknął.",
+      "sat": 2,
+      "jol": -2,
+      "tags": [
+       "secure"
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Pozwól odejść – nie warto",
+    "cls": "danger",
+    "outcomes": [
+     {
+      "txt": "Machnąłeś ręką. 640 zł mniej w kasie.",
+      "sat": 7,
+      "jol": -3,
+      "tags": []
+     }
+    ]
+   }
+  ],
+  "phase": "morning"
+ }
+]
