@@ -144,7 +144,7 @@ func new_game(mode: String = "campaign") -> void:
 	S = {"day": 1, "mode": mode, "mul": 1.0, "dyn": 1.0, "jol": 55.0, "season": "mid", "phase": "am", "seas": {}, "book": [], "rid": 0, "booked_to": 0, "bumped": [], "hsk": [480, 495], "log": [],
 		"boz": {"alert": 0, "done": 0}, "rel": {"tad": 0, "wio": 0, "pio": 0, "fil": 0, "boz": 0}, "evidence": 0, "rumors": 0, "hp": 100, "injury": 0,
 		"rs": 8.6 * 40.0, "rn": 40.0, "reviews": [], "rooms": [], "queue": [], "qi": 0, "later": [], "grudges": [], "fans": [], "hist": [], "used": [],
-		"buzz": 0, "regs": [], "week": 1, "frus": 0, "affair": 0, "affair_off": false, "lobby": 0, "cover": 0, "jol_decl": -9, "last_office": -9, "hrel": {"wawel": 0, "puro": 0, "mercure": 0, "andels": 0, "holiday": 0, "sheraton": 0}, "hfull": {}, "hcalls": {}, "raised": false, "visitor": null, "coffee_avail": false, "last_coffee": -9, "nego_skill": 0, "kick": 0, "kick_risk": 0.0, "payoffs": [], "pay_lines": [], "hid_used": [], "invest": 0, "groups_won": 0, "porter": "grz", "coffee_fee": false, "coffee_debt": 0, "thank_ready": false, "signups": 0, "raise_hint": 0, "clock": 420, "today": {}, "target": 0, "lobby_dirty": false, "piotr_active": false, "piotr_pending": false, "fault_debt": 0}
+		"buzz": 0, "regs": [], "week": 1, "act": 1, "a2_week": 0, "sched": "std", "team": 0, "ev_jol": 0, "susp": 0, "duel_w": 0, "duel_l": 0, "grp": [], "frus": 0, "affair": 0, "affair_off": false, "lobby": 0, "cover": 0, "jol_decl": -9, "last_office": -9, "hrel": {"wawel": 0, "puro": 0, "mercure": 0, "andels": 0, "holiday": 0, "sheraton": 0}, "hfull": {}, "hcalls": {}, "raised": false, "visitor": null, "coffee_avail": false, "last_coffee": -9, "nego_skill": 0, "kick": 0, "kick_risk": 0.0, "payoffs": [], "pay_lines": [], "hid_used": [], "invest": 0, "groups_won": 0, "porter": "grz", "coffee_fee": false, "coffee_debt": 0, "thank_ready": false, "signups": 0, "raise_hint": 0, "clock": 420, "today": {}, "target": 0, "lobby_dirty": false, "piotr_active": false, "piotr_pending": false, "fault_debt": 0}
 	for l in D.LAYOUT:
 		S.rooms.append({"id": l[0], "type": l[1], "occ": null, "ooo": false, "ooo_until": 0, "ready": 0})
 	S.day = 1
@@ -475,6 +475,8 @@ func start_day() -> void:
 	if randf() < 0.4: q.append({"kind": "hotelcall", "t": U.ri(600, 1200)})
 	Romance.schedule(q)
 	Hotels.daily()
+	Act2.schedule_items(q)
+	Act2.daily()
 	var nsi := 0
 	var arrivals := 0
 	for res in S.book:
@@ -629,12 +631,13 @@ func make_noshow(res: Dictionary) -> void:
 	# po sortowaniu qi nadal wskazuje na pierwszy nieobsłużony element, bo t bieżącego <= reszty
 
 func piotr_late_ok() -> bool:
+	if S.act == 2 and S.sched == "extra": return true
 	if S.today.piotr_ok == null:
 		S.today.piotr_ok = randf() < clampf(0.35 + 0.15 * S.rel.pio, 0.05, 0.9)
 	return S.today.piotr_ok
 
 func mark_dirty(r: Dictionary, at: int, long: bool = false, piotr: bool = false) -> void:
-	var ct := float(clampi(38 - 5 * S.rel.wio, 20, 60))
+	var ct := float(clampi(38 - 5 * S.rel.wio, 20, 60)) * Act2.ct_mul()
 	if wio_mood() < -0.5: ct *= 1.15
 	if long: ct *= 2.5
 	if r.type == "APT": ct *= 1.6
@@ -786,7 +789,8 @@ func next_guest() -> void:
 		S.piotr_story = U.pick(D.PIOTR_STORIES)
 		S.today.piotr_n += 1
 	if S.injury > 0: E.decay *= 1.25
-	if it.kind in ["checkin", "walkin", "checkout"] and not S.piotr_active and S.visitor == null and S.today.visitors < 2 and randf() < 0.17:
+	E.decay *= Act2.decay_mul()
+	if it.kind in ["checkin", "walkin", "checkout"] and not S.piotr_active and S.visitor == null and S.today.visitors < 2 and randf() < (0.27 if S.act == 2 else 0.17):
 		Chars.spawn_visitor()
 	changed.emit()
 
@@ -799,6 +803,11 @@ func build_enc(it: Dictionary) -> Dictionary:
 		"cancel_call": return Events.cancel_call()
 		"hotelcall": return Hotels.incoming()
 		"joloffice": return Romance.office()
+		"a2group": return Act2.group_req(it)
+		"a2boz": return Act2.boz_task(it)
+		"a2fil": return Act2.fil_favor(it)
+		"a2papers": return Act2.papers(it)
+		"a2rooming": return Act2.rooming(it)
 		"porterfix": return Romance.porterfix(it)
 		"latecheck": return Events.latecheck(it)
 		"checkout":

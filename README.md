@@ -25,3 +25,9 @@ Pierwszy raz po sklonowaniu: godot --headless --path . --import
 - Overbooking (wysoki sezon): Jolanta wskazuje najtańszego gościa do przeniesienia, ale możesz wybrać kogoś innego i negocjować rekompensatę (`scripts/bump.gd`).
 - Odmowa walk-ina nie kosztuje punktów u Jolanty; sprzedaż powyżej katalogu (ceny rosną, gdy zostają 1–2 pokoje) je daje.
 - Testy: `godot --headless --path . -- --bot [--smart] [--verbose]`.
+
+## Stan projektu (Akt I + II)
+- Akt I: tydzień 1–4, awans/podwyżka, romans z Jolantą, hotele partnerskie, portierzy, ukryci goście.
+- Akt II: zastępca kierownika (grafik, grupy, pojedynek z Jolantą, haki, zespół, prezes). Koniec gry = przejęcie hotelu.
+- Uruchomienie: `godot --path .` (Godot 4.8). Testy botem: `godot --headless --path . -- --bot --smart [--verbose|--raise|--affair|--act2 [--clean]]`.
+- Po dodaniu nowych `class_name`: `godot --headless --path . --import`.

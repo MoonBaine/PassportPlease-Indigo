@@ -16,6 +16,15 @@ func pick_btn(m: Array, label_part: String):
 func run() -> void:
 	await get_tree().process_frame
 	G.new_game()
+	if "--act2" in OS.get_cmdline_user_args():
+		Act2.setup()
+		G.S.affair = 2
+		G.S.lobby = 2
+		if "--clean" in OS.get_cmdline_user_args():
+			G.S.affair = 0
+			G.S.affair_off = true
+			G.S.ev_jol = 2
+			G.S.team = 3
 	if "--affair" in OS.get_cmdline_user_args():
 		G.S.affair = 1
 		G.S.lobby = 2

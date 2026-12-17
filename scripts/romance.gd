@@ -16,6 +16,7 @@ static func schedule(q: Array) -> void:
 
 # --- zastępstwo portiera ---------------------------------------------------
 static func porter_handle(e: Dictionary) -> bool:
+	if "--verbose" in OS.get_cmdline_user_args(): print("PORTER handles ", e.g.name)
 	var pk: String = G.S.porter
 	var pn: String = D.PORTERS[pk].n
 	var room = null
@@ -67,7 +68,7 @@ static func porterfix(it: Dictionary) -> Dictionary:
 
 static func gossip(chance: float) -> void:
 	var s: Dictionary = G.S
-	var p := chance + (0.1 if s.rel.pio < 0 else 0.0) - (0.1 if s.rel.pio >= 2 else 0.0)
+	var p := chance + (0.15 if s.act == 2 else 0.0) + (0.1 if s.rel.pio < 0 else 0.0) - (0.1 if s.rel.pio >= 2 else 0.0)
 	if randf() < p:
 		s.rumors += 1
 		s.rel.boz = clampi(s.rel.boz - 1, -5, 5)
@@ -75,6 +76,7 @@ static func gossip(chance: float) -> void:
 
 # --- spotkanie w gabinecie ---------------------------------------------------
 static func office() -> Dictionary:
+	if "--verbose" in OS.get_cmdline_user_args(): print("OFFICE aff=", G.S.affair, " rum=", G.S.rumors)
 	var s: Dictionary = G.S
 	var jn: String = G.nm("jol_short")
 	var me: String = G.nm("me_voc")
@@ -123,6 +125,11 @@ static func office() -> Dictionary:
 						G.end(e, {"txt": "Odmówiłeś. %s: „Zapamiętam, panie %s.” Atmosfera robi się chłodna." % [jn, me], "jol": -5, "no_review": true})}]})
 				return
 			leave.call(2 if randf() < 0.6 else 3, 3, "Spotkanie w gabinecie. %s jest w dobrym nastroju, wspomina o poparciu przy najbliższych zmianach u Bożeny." % jn)})
+		if s.act == 2:
+			m.append({"label": "Wybadaj ostrożnie jej plany wobec prezesa (haki lub podejrzliwość)", "cls": "", "cb": func():
+				if randf() < 0.5: s.ev_jol += 1
+				if randf() < 0.5: s.susp += 1
+				leave.call(2, 1, "Rozmowa o „przyszłości działu”. Dowiadujesz się czegoś, ale Jolanta też zadaje pytania.")})
 		m.append({"label": "Wymówka: za dużo gości", "cls": "", "cb": func(): G.end(e, {"txt": "%s: „No tak, obowiązki.” Zapisuje to w pamięci." % jn, "jol": -2, "no_review": true})})
 		m.append({"label": "Zakończ to, zanim będzie za późno", "cls": "danger", "cb": func():
 			var pen := -6 if s.affair >= 2 else -3

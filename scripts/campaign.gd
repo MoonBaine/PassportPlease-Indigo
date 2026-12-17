@@ -51,12 +51,15 @@ static func month_end() -> void:
 	G.modal({"title": "Koniec miesiąca: rozmowa z %s" % jn, "text": "%s zjawia się przy recepcji z tabletem. „Panie %s, pan to by chciał tylko więcej pieniędzy, a robić nie ma komu. Awansu nie będzie.”\n(Twój wynik: %d, wymagane: %d.)\nCztery tygodnie, brak perspektyw i rozwoju. Możesz jeszcze zagrać va banque, albo odejść." % [jn, G.nm("me_voc"), int(sc), int(NEED_PROMO)], "buttons": b})
 
 static func scandal() -> bool:
-	return G.S.affair >= 1 and G.S.rumors >= 4
+	return G.S.affair >= 1 and G.S.rumors >= (3 if G.S.act == 2 else 4)
 
 static func week_end() -> void:
 	var s: Dictionary = G.S
 	if scandal():
 		ending("scandal")
+		return
+	if s.act == 2:
+		Act2.week_end()
 		return
 	var rem := ""
 	if s.kick > 0:
@@ -134,6 +137,13 @@ const ENDS := {
 	"raise_no": ["Podwyżki nie będzie", "Jolanta: „Panie Arku, pan tylko o tych pieniądzach, też bym chciała dostać podwyżkę. Wróćmy do rozmowy, jak ADR i opinie będą lepsze.” Wychodzisz z pomysłem na kolejny tydzień."],
 	"scandal": ["Plotki robią swoje", "Piotr był wszędzie, Bożena wszystko widziała, a Jolanta nagle nie pamięta, że kogokolwiek zapraszała do gabinetu. HR rozmawia z Tobą w cztery oczy. Wychodzisz z kartonem i resztką godności. Piotr macha mopem na pożegnanie."],
 	"deputy_love": ["Zastępca Bożeny (z poparciem Jolanty)", "Jolanta przy całym zespole: „Panie Arku, proponuję pana na zastępcę.” Bożena uśmiecha się jak po zjedzeniu cytryny. Wszyscy wiedzą, skąd to poparcie, i wszyscy udają, że nie wiedzą."],
+	"a2_numbers": ["Koniec gry: dyrektor hotelu (wyniki)", "Prezes przegląda liczby i długo milczy. „Panie Arku, to Pan jest nowym dyrektorem hotelu.” Jolanta składa wypowiedzenie, nie odrywając oczu od tabletu. Przejmujesz kontrolę nad Hotel Indigo Kraków Old Town."],
+	"a2_dirt": ["Koniec gry: dyrektor hotelu (haki)", "Dokumenty robią swoje. Jolanta „przenosi się do centrali” w trybie natychmiastowym, a Ty dostajesz klucze do gabinetu. Piotr już opowiada, jak do tego doszło, w trzech wersjach."],
+	"a2_team": ["Koniec gry: dyrektor hotelu (zespół)", "Wiola, Tadek, Piotr i portierzy stają w drzwiach gabinetu prezesa. To jedyny raz, gdy wszyscy się zgadzają. Zostajesz dyrektorem hotelu z poparciem ludzi, którzy naprawdę tu pracują."],
+	"a2_love": ["Koniec gry: dyrektor hotelu (wspólny plan)", "Jolanta awansuje do centrali regionu, a Ty zostajesz dyrektorem hotelu. Wszyscy wiedzą, jak do tego doszło, ale nikt nie pyta. Pomiędzy Wami zostaje sporo niedopowiedzeń."],
+	"a2_betrayed": ["Zdradzony", "Jolanta w ostatniej chwili poleca prezesowi siebie. „Przykro mi, panie Arku, ale interes to interes.” Zostajesz zastępcą pod jej kierownictwem, bez złudzeń."],
+	"a2_fired": ["Zwolniony przez prezesa", "Materiały okazały się zbyt grubymi nićmi. Prezes dzwoni do HR, Jolanta uśmiecha się delikatnie. Odchodzisz z kartonem. Piotr macha mopem."],
+	"a2_stuck": ["Zostajesz zastępcą", "Prezes zatrudnia dyrektora z zewnątrz. Zostajesz zastępcą z nową plakietką i starym grafikiem. W szafce czeka wizytówka z innego hotelu."],
 	"quit": ["Odchodzisz", "Cztery tygodnie, brak perspektyw i rozwoju. Zdejmujesz plakietkę, kładziesz ją przy kluczach i mówisz „dziękuję”. Piotr macha mopem na pożegnanie. W kieszeni masz już wizytówkę z Wawelu."],
 	"fired": ["Zwolniony", "Jolanta spokojnie wyjaśniła, że „to nie jest decyzja osobista, tylko decyzja o RevPAR-ze”. Zostawiasz plakietkę i odchodzisz w stronę Plant."],
 	"fired_by_boz": ["Zwolniony przez Bożenę", "Plotki, drobne wpadki i brak sojuszników zrobiły swoje. Bożena podpisała wypowiedzenie, nie odrywając oczu od filmiku z kotkami."],
@@ -148,7 +158,11 @@ const ENDS := {
 }
 
 static func ending(kind: String) -> void:
+	if "--verbose" in OS.get_cmdline_user_args(): print("ENDING ", kind, " act=", G.S.act, " rum=", G.S.rumors)
 	var s: Dictionary = G.S
+	if s.act == 1 and kind in ["promoted", "deputy_love"]:
+		Act2.intro(kind)
+		return
 	var e: Array = ENDS[kind]
 	var tbl: Array = []
 	for x in s.hist: tbl.append(["Doba %d (%s)" % [x.day, D.SEASONS[x.season].n], "obł. %d%% · ADR %s · RevPAR %s" % [int(round(x.occ * 100)), U.zl(x.adr), U.zl(x.revpar)], "pos" if x.jolD >= 0 else "neg"])

@@ -576,6 +576,7 @@ func update_rel() -> void:
 	var hs: Array = []
 	for hid in Hotels.LIST: hs.append("%s %+d" % [Hotels.LIST[hid].n.split(" ")[0], Hotels.rel(hid)])
 	rel_box.add_child(lbl("Hotele (relacje): %s" % " · ".join(hs), 12, MUT, true))
+	if S.act == 2: rel_box.add_child(lbl("Akt II · tydz. %d/4 · pojedynek z %s: %d:%d · haki: %d · zespół: %d · podejrzliwość %s: %d · grafik: %s" % [S.a2_week, G.nm("jol_short"), S.duel_w, S.duel_l, S.ev_jol, S.team, G.nm("jol_short"), S.susp, {"std": "standard", "extra": "dodatkowa osoba", "save": "cięcia"}[S.sched]], 12, MUT, true))
 	if S.affair >= 1: rel_box.add_child(lbl("Gabinet %s: poziom %d · poparcie u %s: %d" % [G.nm("jol_short"), S.affair, G.nm("boz"), S.lobby], 12, MUT, true))
 	rel_box.add_child(lbl("Portier: %s · prowizje (Twoje): %s · wynik awansowy: %d/%d · frustracja: %d/4" % [D.PORTERS[S.porter].n, U.zl(S.kick), int(Campaign.raise_score()), int(Campaign.NEED_PROMO), S.frus], 12, MUT, true))
 	if S.lobby_dirty: rel_box.add_child(lbl("Lobby jest brudne! Goście to widzą.", 13, NEG))
