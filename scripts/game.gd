@@ -131,7 +131,7 @@ func mk_guest(wallet: String, o: Dictionary = {}) -> Dictionary:
 	var t := today_u()
 	var issue := t - U.ri(300, 2800) * 86400
 	return {"name": first + " " + sur, "first": first, "sur": sur, "nat": nat, "flag": N.flag, "fem": fem, "wallet": wallet, "look": look, "age": age,
-		"pay_pref": U.pick(["card", "card", "card", "cash", "blik"]),
+		"pay_pref": U.pick(["card", "card", "card", "cash", "blik"]) if nat == "PL" else U.pick(["card", "card", "card", "cash"]),
 		"id": {"no": ("ABC" if nat == "PL" else (N.code as String).substr(0, 2) + "X") + str(U.ri(100000, 999999)), "dob": t - int(age * 365.25 * 86400) - U.ri(0, 300) * 86400, "issue": issue, "exp": issue + 3650 * 86400, "country": N.cn, "look": look},
 		"card_bad": randf() < (0.12 if wallet == "budget" else 0.05), "alt": false, "nervous": false}
 
@@ -858,12 +858,15 @@ func pay_menu(e: Dictionary) -> Array:
 	return [
 		{"label": "Karta", "cls": "", "cb": func(): _pay(e, "card")},
 		{"label": "Gotówka", "cls": "", "cb": func(): _pay(e, "cash")},
-		{"label": "BLIK", "cls": "", "cb": func(): _pay(e, "blik")},
 		{"label": "Anuluj płatność", "cls": "danger", "cb": func():
 			var f: Callable = p.fail
 			e.pay = null
 			f.call()},
-	] + _trust_option(e)
+	] + (blik_btn(e)) + _trust_option(e)
+
+func blik_btn(e: Dictionary) -> Array:
+	if e.g.nat != "PL": return []   # cudzoziemcy nie znają BLIK-a
+	return [{"label": "BLIK", "cls": "", "cb": func(): _pay(e, "blik")}]
 
 func _trust_option(e: Dictionary) -> Array:
 	var p: Dictionary = e.pay

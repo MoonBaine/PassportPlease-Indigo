@@ -218,15 +218,15 @@ func _poster_and_clock(w: float, f: Font) -> void:
 	draw_line(Vector2(cx, cy), Vector2(cx, cy) + Vector2(sin(ah), -cos(ah)) * 7.0, C_PIPE, 2.5)
 	draw_circle(Vector2(cx, cy), 1.5, Color("b3342e"))
 	# plakat „Welcome, Kraków"
-	var pxp := w * 0.17
+	var pxp := 232.0
 	_r(pxp, 74, 44, 58, C_WOOD_D)
 	_r(pxp + 3, 77, 38, 52, Color("e8e0c8"))
 	_r(pxp + 3, 77, 38, 22, Color("2f6b57"))
 	_r(pxp + 8, 86, 8, 13, Color("0f3b2a"))
 	_r(pxp + 18, 82, 6, 17, Color("0f3b2a"))
 	_r(pxp + 26, 90, 9, 9, Color("0f3b2a"))
-	draw_string(f, Vector2(pxp + 6, 112), "KRAKÓW", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, C_WOOD)
-	draw_string(f, Vector2(pxp + 6, 124), "est. 1257", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_BRASS)
+	draw_string(f, Vector2(pxp + 5, 112), "KRAKÓW", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, C_WOOD)
+	draw_string(f, Vector2(pxp + 5, 123), "1257", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_BRASS)
 
 func _plant(w: float, wall_b: float) -> void:
 	var x := w * 0.62

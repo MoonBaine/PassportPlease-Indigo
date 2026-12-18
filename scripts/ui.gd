@@ -146,6 +146,24 @@ func _ready() -> void:
 			G.S.piotr_active = false
 		G.next_guest()
 		if "--piotr" in OS.get_cmdline_user_args(): G.S.piotr_active = true; G.changed.emit()
+		if "--cast" in OS.get_cmdline_user_args():   # podgląd obsady (ekran kontrolny grafik)
+			var cbg := ColorRect.new()
+			cbg.color = Color("1b2a2a")
+			cbg.size = Vector2(1280, 400)
+			add_child(cbg)
+			var xx := 40
+			for k in ["jol", "boz", "wio", "pio", "tad", "fil"]:
+				var fv := FaceView.new(Chars.staff_look(k), 7.0)
+				fv.full = true
+				fv.custom_minimum_size = Vector2(140, 238)
+				fv.size = Vector2(140, 238)
+				fv.position = Vector2(xx, 20)
+				cbg.add_child(fv)
+				var tl := Label.new()
+				tl.text = k
+				tl.position = Vector2(xx, 360)
+				cbg.add_child(tl)
+				xx += 200
 	else:
 		intro()
 

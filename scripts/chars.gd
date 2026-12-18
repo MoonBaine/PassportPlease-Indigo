@@ -6,11 +6,28 @@ static func look(skin: String, hair: String, style: int, cloth: String, fem: boo
 
 static func staff_look(key: String) -> Dictionary:
 	match key:
-		"wio": return look("e6b48c", "6b4423", 3, "0f5a3a", true)
-		"pio": return look("f4d3b5", "8a8a8a", 2, "2e7d9a", false, true)
-		"tad": return look("cf9569", "8a8a8a", 0, "5a5f3a", false, false, false, true)
-		"jol": return look("f4d3b5", "dcc47e", 1, "2b2b2b", true)
-		"boz": return look("f4d3b5", "7a2a1a", 1, "7a2e5a", true, true)
+		"wio":  # czarne włosy do ramion, mundurek w różowe kwiatki
+			var l := look("e6b48c", "15110f", 7, "9fb8c8", true)
+			l.flowers = true
+			return l
+		"pio":  # grubszy, okrągła głowa, okulary, czarna koszulka
+			var l := look("f0c9a4", "3a2a22", 8, "17171b", false)
+			l.bigglasses = true
+			l.gframe = Color("2a2a33")
+			l.heavy = true
+			l.round = true
+			return l
+		"tad":  # stary, z wąsem
+			var l := look("cf9569", "9a9a9a", 9, "5a5f3a", false, false, false, true)
+			l.old = true
+			return l
+		"jol":  # krótkie kręcone, płowe, bez okularów
+			return look("f4d3b5", "d2b872", 6, "2b2b2b", true)
+		"boz":  # ciemne krótkie, wyraziste okulary
+			var l := look("f4d3b5", "1a1410", 8, "7a2e5a", true)
+			l.bigglasses = true
+			l.gframe = Color("a3173f")
+			return l
 		"fil": return look("e6b48c", "1c1410", 0, "14172e", false, true)
 	return look("f4d3b5", "3b2416", 0, "444444", false)
 

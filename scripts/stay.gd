@@ -330,6 +330,7 @@ static func menu(e: Dictionary) -> Array:
 static func offer_tour(e: Dictionary) -> void:
 	e.asked_tour = true
 	e.pat -= 5
+	nag(e)
 	var p: float = {"budget": 0.15, "mid": 0.35, "rich": 0.45}[e.g.wallet]
 	if e.get("biz", false): p *= 0.4
 	elif e.get("res") != null and e.res.get("jet2", false): p *= 0.5
@@ -490,6 +491,15 @@ static func accept_deal(e: Dictionary, p: int) -> void:
 	if ratio < 0.85: e.tags.append("cheap")
 	G.say("„Dobra, biorę. Drogo, ale lokalizacja jest świetna.”" if p >= e.W * 0.97 else "„Świetnie, umowa stoi! Dziękuję.”")
 
+# Każda propozycja dodatku to „nagabywanie”: od trzeciej gość się irytuje i opinia spada.
+static func nag(e: Dictionary) -> void:
+	e.nag = int(e.get("nag", 0)) + 1
+	if e.nag >= 3:
+		e.sat -= 0.6 * (e.nag - 2)
+		e.pat -= 5
+		if not e.tags.has("pushy"): e.tags.append("pushy")
+		G.say("Gość wzdycha: „Czy to już wszystko, co chce mi pan jeszcze sprzedać?”")
+
 static func upsell_room(e: Dictionary) -> void:
 	if e.get("asked_up", false):
 		G.say("„Już mi to pan proponował. Zostańmy przy tym, co jest.”")
@@ -504,6 +514,7 @@ static func upsell_room(e: Dictionary) -> void:
 		return
 	e.asked_up = true
 	e.pat -= 6
+	nag(e)
 	var d := U.r10((G.rack(t) - G.rack(e.type)) * 0.6)
 	var p: float = {"budget": 0.1, "mid": 0.4, "rich": 0.72}[e.g.wallet] * (1.0 if e.sat > 5.5 else 0.6)
 	if e.type == "QUE": p += 0.15
@@ -529,6 +540,7 @@ static func upsell_bf(e: Dictionary) -> void:
 		return
 	e.asked_bf = true
 	e.pat -= 4
+	nag(e)
 	if e.get("tier", -1) >= 4 and e.get("tier_known", false):
 		G.say("„Mam śniadanie w cenie jako Diamond, prawda?” (tak, śniadanie jest w cenie pobytu dla członka Diamond)")
 		e.sat += 0.3

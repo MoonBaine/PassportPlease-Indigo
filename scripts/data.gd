@@ -97,6 +97,7 @@ const TAGS := {
 	"rumor": ["", "", "Ponoć w toalecie przy recepcji bywa brudno…", "I heard the lobby toilet is a mess…"],
 	"small": ["", "", "Pokój Queen był maleńki, walizka ledwo się zmieściła.", "The Queen room was tiny, my luggage barely fit."],
 	"smallsup": ["", "", "Jak na Superior pokój zaskakująco mały.", "Quite small for a Superior room."],
+	"pushy": ["", "", "Recepcja ciągle próbowała mi coś sprzedać.", "The front desk kept pushing extras on me."],
 	"cheap": ["Super okazja cenowa!", "Great deal!", "", ""],
 }
 const JOL := {
