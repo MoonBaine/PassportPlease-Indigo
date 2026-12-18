@@ -615,7 +615,7 @@ static func spawn_visitor() -> void:
 	var room: Dictionary = U.pick(occ)
 	var kind: String = U.pick(["keys", "flowers", "askroom"])
 	G.S.today.visitors += 1
-	G.S.visitor = {"kind": kind, "room": room, "t": 30.0, "who": U.pick(["młoda kobieta", "starszy pan", "chłopak z plecakiem", "kurier"]), "taken": false}
+	G.S.visitor = {"kind": kind, "room": room, "t": 10.0, "who": U.pick(["młoda kobieta", "starszy pan", "chłopak z plecakiem", "kurier"]), "taken": false}
 	G.toast("Ktoś nowy stanął przy ladzie i czeka. Masz chwilę, żeby się nim zająć.")
 
 static func visitor_text() -> String:

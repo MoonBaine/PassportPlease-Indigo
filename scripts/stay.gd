@@ -669,7 +669,15 @@ static func check_in(e: Dictionary) -> void:
 				jol -= 2
 				tags.append("recog")
 				txt.append("Zapomniałeś o welcome amenity dla Platinum/Diamond! Standard marki mówi jasno.")
-	if iss.fraud:
+	var tr: Dictionary = e.get("trust", {})
+	var runner := false
+	if iss.fraud and iss.k == "fakecard" and e.get("paid", false) and tr.is_empty():
+		txt.append("Karta była podejrzana, ale gość zapłacił gotówką. Hotel nic nie traci, więc nie ma problemu.")
+	elif iss.fraud and iss.k == "fakecard" and not tr.is_empty():
+		runner = randf() < 0.85
+		bad = runner
+		txt.append("Zaufałeś gościowi (depozyt %s). Okaże się przy wymeldowaniu." % U.zl(tr.paid))
+	elif iss.fraud:
 		bad = true
 		G.S.today.incidents += 1
 		jol -= 8
@@ -689,6 +697,11 @@ static func check_in(e: Dictionary) -> void:
 		txt.append("Zameldowanie przebiegło sprawnie.")
 	var due := due_amt(e)
 	var unpaid: bool = due > 0 and not e.get("paid", false)
+	if not tr.is_empty() and "--verbose" in OS.get_cmdline_user_args(): print("TRUST fraud=", iss.fraud, " runner=", runner)
+	if not tr.is_empty() and not runner:
+		if not (iss.fraud and iss.k == "fakecard"): runner = randf() < 0.12
+		bad = bad or runner
+		unpaid = not runner
 	if unpaid: txt.append("Nie pobrano płatności – sprawdź przy wymeldowaniu, czy gość zapłacił.")
 	var ratio: float = float(rate) / G.rack(rm.type)
 	jol += clampf((ratio - 0.95) * 5.0, -2.0, 2.0)
@@ -704,7 +717,7 @@ static func check_in(e: Dictionary) -> void:
 		jol += 3
 		txt.append("Gość przeniesiony z innego hotelu do nas: %s zaznacza to w raporcie." % G.nm("jol_short"))
 	var corp: bool = e.get("res") != null and e.res.corp
-	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": rate * e.nights if unpaid else 0, "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights})
+	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": maxi(rate * e.nights - int(tr.get("paid", 0)), 0) if unpaid else 0, "trust": not tr.is_empty() and not runner, "runner": runner, "dep": int(tr.get("paid", 0)), "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights})
 	rm.occ = occ
 	if e.get("res") != null: e.res.status = "arrived"
 	if D.TYPES[rm.type].tier >= 3: G.S.today.premium += 1
@@ -788,8 +801,15 @@ static func build_checkout(occ: Dictionary) -> Dictionary:
 		else: rows.append(["Pobyt", "opłacono", false])
 		rows.append(["RAZEM do zapłaty", U.zl(e.total), false])
 		return [{"t": "paper", "title": "RACHUNEK · " + e.g.name, "rows": rows}]
+	if occ.get("trust", false): g.card_bad = false
 	var mix := func(o: Dictionary) -> Dictionary:
 		o.sat = (float(o.sat) + float(occ.sat)) / 2.0
+		if occ.get("trust", false):
+			var tip: int = U.r10(U.ri(40, 120))
+			o.rev = int(o.get("rev", 0)) + tip
+			o.sat = maxf(float(o.sat), 9.0)
+			o.jol = int(o.get("jol", 0)) + 2
+			o.txt = str(o.get("txt", "")) + " Gość dziękuje za wyrozumiałość: bank zablokował mu kartę, odblokował, a teraz płaci i zostawia %s napiwku." % U.zl(tip)
 		var tg: Array = o.get("tags", []).duplicate()
 		for t in occ.tags:
 			if not tg.has(t): tg.append(t)

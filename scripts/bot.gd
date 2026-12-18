@@ -109,6 +109,11 @@ func act(E: Dictionary) -> void:
 		m[0].cb.call()
 		return
 	if E.pay != null:
+		if "--trust" in OS.get_cmdline_user_args():
+			for bb in m:
+				if (bb.label as String).begins_with("Zaufaj"):
+					bb.cb.call()
+					return
 		(pick_btn(m, "Karta") if smart else m.pick_random()).cb.call()
 		return
 	if E.nego != null and not E.get("deal", false):

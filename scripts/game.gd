@@ -720,8 +720,14 @@ func depart_room(r: Dictionary, review_it: bool = true) -> void:
 		S.log.append("Pokój %s po gościach Jet2Holiday wygląda jak po festiwalu (zarzygana łazienka). Sprzątanie trwa dwa razy dłużej, koszt dodatkowego prania: −120 zł." % r.id)
 	S.today.departed += 1
 	if o.bad:
-		S.today.extra -= o.rate * o.nights
-		S.log.append("Chargeback: %s (%s) – karta zablokowana, pobyt niezapłacony (−%s)." % [o.name, r.id, U.zl(o.rate * o.nights)])
+		var loss: int = o.rate * o.nights - int(o.get("dep", 0))
+		S.today.extra -= loss
+		if o.get("runner", false):
+			S.log.append("%s (%s) wyszedł(-a) bez płacenia. Zaufanie nie popłaciło (−%s)." % [o.name, r.id, U.zl(loss)])
+			S.jol = clampf(S.jol - 5.0, -20, 100)
+			S.boz.alert = mini(S.boz.alert + 1, 5)
+			toast("Gość z pokoju %s wyszedł bez płacenia. Jolanta nie będzie zadowolona (−5 pkt)." % r.id)
+		else: S.log.append("Chargeback: %s (%s) – karta zablokowana, pobyt niezapłacony (−%s)." % [o.name, r.id, U.zl(loss)])
 	if review_it and not o.corp and not o.long and not o.ghost and not o.norev and randf() < 0.65:
 		review_occ(o, "pobyt w pokoju %s" % r.id)
 		S.today.dep_revs += 1
@@ -857,7 +863,21 @@ func pay_menu(e: Dictionary) -> Array:
 			var f: Callable = p.fail
 			e.pay = null
 			f.call()},
-	]
+	] + _trust_option(e)
+
+func _trust_option(e: Dictionary) -> Array:
+	var p: Dictionary = e.pay
+	if e.kind not in ["checkin", "walkin"] or p.card_tries < 1 or not e.g.card_bad or p.amount < 300: return []
+	var dep: int = U.r10(float(p.amount) * 0.2)
+	return [{"label": "Zaufaj gościowi: depozyt %s gotówką (20%%), reszta przy wymeldowaniu" % U.zl(dep), "cls": "gold", "cb": func():
+		e.pat -= 3
+		S.today.cash += dep
+		e.paid = true
+		e.trust = {"paid": dep}
+		var f: Callable = p.ok
+		e.pay = null
+		say("„Dziękuję za zaufanie. Resztę ureguluję przy wymeldowaniu, obiecuję.” (Niczego nie możesz być pewien.)")
+		f.call()}]
 
 func _pay(e: Dictionary, m: String) -> void:
 	var p: Dictionary = e.pay
