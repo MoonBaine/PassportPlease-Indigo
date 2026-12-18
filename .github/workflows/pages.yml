@@ -13,19 +13,27 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.4.1
+    env:
+      GODOT_VERSION: "4.8"
     steps:
       - uses: actions/checkout@v4
-      - name: Setup templates
+      - name: Install Godot and export templates
         run: |
-          mkdir -v -p ~/.local/share/godot/export_templates
-          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable || true
+          B=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -sL -o "$HOME/godot/g.zip" "$B/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -sL -o "$HOME/godot/t.tpz" "$B/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "$HOME/godot/g.zip" -d "$HOME/godot"
+          unzip -q "$HOME/godot/t.tpz" -d "$HOME/godot/tpl"
+          mv "$HOME/godot/tpl/templates/"* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          chmod +x "$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
       - name: Import and export
         run: |
+          G="$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
           mkdir -p build/web
-          godot --headless --import || true
-          godot --headless --export-release "Web" build/web/index.html
+          $G --headless --import || true
+          $G --headless --export-release "Web" build/web/index.html
+          ls -la build/web
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
