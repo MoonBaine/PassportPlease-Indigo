@@ -21,8 +21,8 @@ jobs:
         run: |
           B=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
           mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-          curl -sL -o "$HOME/godot/g.zip" "$B/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          curl -sL -o "$HOME/godot/t.tpz" "$B/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors -o "$HOME/godot/g.zip" "$B/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors -o "$HOME/godot/t.tpz" "$B/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           unzip -q "$HOME/godot/g.zip" -d "$HOME/godot"
           unzip -q "$HOME/godot/t.tpz" -d "$HOME/godot/tpl"
           mv "$HOME/godot/tpl/templates/"* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
