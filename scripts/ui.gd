@@ -131,6 +131,8 @@ func _ready() -> void:
 		G.modal_close()
 		G.S.phase = "pm"
 		G.S.clock = 960
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--clock="): G.S.clock = int(a.substr(8))
 		for i in G.S.queue.size():
 			if G.S.queue[i].kind == "checkin":
 				G.S.qi = i
@@ -356,6 +358,7 @@ func update_scene() -> void:
 	scene.staff = Chars.staff_look("pio")
 	scene.lobby_dirty = S.lobby_dirty
 	scene.season = S.season
+	scene.clock = S.clock
 	scene.queue_redraw()
 	last_mood = scene.mood
 
