@@ -431,10 +431,27 @@ static func piotr_menu() -> Array:
 			G.changed.emit()},
 		{"label": "Poproś Piotra o deep cleaning toalety na dole", "cls": "good", "cb": func():
 			s.piotr_active = false
-			s.rel.pio = clampi(s.rel.pio + 1, -5, 5)
-			s.lobby_dirty = false
-			G.E.pat -= 3
-			G.toast("%s pobiegł z mopem. Szczęśliwy człowiek." % G.nm("pio"))
+			var n: int = int(s.get("pio_deep", 0)) + 1
+			s["pio_deep"] = n
+			var dirty: bool = s.lobby_dirty
+			if n == 1 or (n == 2 and dirty):
+				s.rel.pio = clampi(s.rel.pio + 1, -5, 5)
+				s.lobby_dirty = false
+				G.E.pat -= 3
+				G.toast("%s pobiegł z mopem. Szczęśliwy człowiek." % G.nm("pio"))
+			elif n == 2:
+				G.E.pat -= 4
+				G.toast("%s: „Przecież dopiero co szorowałem… no dobra, jeszcze raz.” Westchnął, ale poszedł." % G.nm("pio"))
+				s.lobby_dirty = false
+			elif n == 3:
+				s.rel.pio = clampi(s.rel.pio - 1, -5, 5)
+				G.E.pat -= 6
+				s.lobby_dirty = false
+				G.toast("%s: „Trzeci raz dzisiaj?! Bez przesady, mam też inne obowiązki.” Poszedł, ale z miną obrażonej królowej." % G.nm("pio"))
+			else:
+				s.rel.pio = clampi(s.rel.pio - 2, -5, 5)
+				G.E.pat -= 8
+				G.toast("%s: „Nie! Dość! Toaleta jest czysta, a ja nie jestem Twoim służącym.” Nie ruszył palcem." % G.nm("pio"))
 			G.changed.emit()},
 		{"label": "Daj mu kawę i zagadaj: „Wpadnij później, pogadamy”", "cls": "", "cb": func():
 			s.piotr_active = false

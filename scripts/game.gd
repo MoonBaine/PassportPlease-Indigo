@@ -424,6 +424,7 @@ func start_day() -> void:
 	S.phase = "am"
 	S.hsk = [480, 495]
 	S.piotr_active = false
+	S["pio_deep"] = maxi(0, int(S.get("pio_deep", 0)) - 1)   # irytacja Piotrem słabnie z dnia na dzień
 	S.log = []
 	S.today = {"extra": 0.0, "cash": 0, "card": 0, "premium": 0, "upsells": 0, "freeUp": 0, "deepDisc": 0, "incidents": 0, "revs": [], "served": 0, "dir": null,
 		"lost": 0, "boz_done": 0, "piotr_n": 0, "tad_coffee": false, "outsider": false, "departed": 0, "dep_revs": 0, "best_walkin": 0, "bumps": 0, "noshow": 0, "walk_sold": 0, "signups": 0, "visitors": 0, "bump_cost": 0, "over0": 0, "cancel_acc": 0, "piotr_ok": null}
