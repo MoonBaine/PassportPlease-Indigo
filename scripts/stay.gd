@@ -71,17 +71,14 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 		e.issue = {"k": "fakecard", "fraud": true}
 		g.card_bad = true
 	elif res.corp:
-		g.look.cloth = Color("2b2b2b")
+		Looks.suit(g.look)
 		apply_issue(e, "none")
 	else:
 		apply_issue(e, pick_issue(e.get("safe", false)))
-	e.say = "„Dzień dobry, mam rezerwację na %d %s. Poproszę o zameldowanie.”" % [res.nights, "noce" if res.nights > 1 else "noc"]
-	if e.early: e.say += " „Wiem, że jestem przed czasem. Czy pokój jest już gotowy? Jeśli nie, chętnie poczekam.”"
+	e.say = Talk.checkin(g, res, e.early, rg != null)
 	if res.get("stored", false): e.say = "„Dzień dobry, wróciłem po bagaż i pokój, tak jak się umawialiśmy.”" if not res.get("grudge", false) else "„Wróciłem, jak kazał pan. Mam nadzieję, że tym razem pokój jest gotowy, skoro rano obiecywano mi coś innego.”"
-	if rg != null: e.say = "„Dzień dobry, znowu ja! Mam rezerwację na %d %s, jak zwykle.”" % [res.nights, "noce" if res.nights > 1 else "noc"]
-	if g.nat != "PL": e.say += " (Good evening, I have a reservation.)"
-	if res.get("jet2", false): e.say = "„Hiya, we are with Jet2Holiday, booking under %s. Could we check in, please?”" % res.name
-	if res.corp: e.say = "„Good evening. We are the team from Pune, %d nights, invoice to the company.”" % res.nights
+	if res.get("jet2", false): e.say = "„Hiya! Jesteśmy z Jet2Holidays, rezerwacja na %s. Zameldujecie nas, kochani?”" % res.name
+	if res.corp: e.say = "„Good evening! Jesteśmy zespołem z Pune, %s, faktura na firmę. Thank you very much.”" % Talk.nights_txt(res.nights)
 	if e.tier >= 2 and e.tier_known and randf() < 0.5: e.say += " (pokazuje aplikację IHG na telefonie)"
 	if e.lux: e.hint += " Dwie duże walizki i torba podróżna."
 	if e.tier >= 2:
@@ -97,7 +94,7 @@ static func make_chatty(e: Dictionary) -> void:
 	if randf() < 0.22:
 		e.chatty = true
 		e.porter_away = randf() < 0.3
-		e.say += " „A tak przy okazji, jest Pan stąd? Co by Pan polecił do jedzenia i co warto zobaczyć? Bo słyszałem tyle różnych opinii…”"
+		e.say += Talk.chatty(e.g)
 
 static func waiting_now() -> bool:
 	var S: Dictionary = G.S
@@ -204,7 +201,7 @@ static func build_walkin(it: Dictionary = {}) -> Dictionary:
 		e.tier = U.pick([0, 0, 1, 1, 2, 3, 4])
 		e.tier_known = randf() < 0.25
 	apply_issue(e, "none" if randf() > 0.14 else U.pick(["expired", "underage", "forged", "nodoc", "photo_missing"]))
-	e.say = "„Dobry wieczór. Macie jeszcze coś wolnego? %s, %d %s. Ile to kosztuje?”" % [D.TYPES[type].n, e.nights, "noce" if e.nights > 1 else "noc"]
+	e.say = Talk.walkin(g, D.TYPES[type].n, e.nights)
 	setup(e)
 	return e
 
@@ -250,7 +247,7 @@ static func apply_issue(e: Dictionary, k: String) -> void:
 				var N: Dictionary = D.NATS[g.nat]
 				e.res.name = (U.pick(N.m) if g.fem else U.pick(N.f)) + " " + g.sur + " (+1)"
 		"photo":
-			g.id.look = G.make_look(g.wallet, not g.fem)
+			g.id.look = G.make_look(g.wallet, not g.fem, g.age, g.nat)
 			e.issue.fraud = true
 			g.nervous = true
 		"underage":
@@ -995,7 +992,7 @@ static func build_checkout(occ: Dictionary) -> Dictionary:
 	var kind: String = items[e.disp][2]
 	e.dkind = kind
 	var claim: String = {"minibar": "Nic z minibaru nie brałem", "parking": "Nie miałem samochodu, przyjechałem pociągiem", "laundry": "Żadnej koszuli nie oddawałem do prania", "towel": "Ręczniki zostawiłem w łazience, w idealnym stanie", "smoke": "Nie palę, nigdy nie paliłem w pokoju"}[kind]
-	e.say = "„Dzień dobry, wymeldowuję się. Ale ta pozycja – „%s” – nie jest moja! %s. Proszę to wykreślić.”" % [items[e.disp][0], claim]
+	e.say = Talk.q("{hi}, wymeldowuję się. {mid}ale ta pozycja – „%s” – nie jest moja! %s. Proszę to wykreślić{tag}." % [items[e.disp][0], claim], e.g)
 	e.docs = func():
 		var rows: Array = []
 		for i in e.items.size(): rows.append([e.items[i][0] + ("  (SPÓR)" if i == e.disp else ""), U.zl(e.items[i][1]), false])

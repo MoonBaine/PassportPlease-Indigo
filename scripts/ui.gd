@@ -38,7 +38,7 @@ var toast_lbl: Label
 var toast_tw: Tween
 var pause_lbl: Label
 var last_mood := ""
-var jol_look := Chars.look("f4d3b5", "dcc47e", 1, "0f5a3a", true, true)
+var jol_look: Dictionary = Chars.staff_look("jol")
 
 func sb(c: Color, border := Color(0, 0, 0, 0), bw := 0, pad := 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -126,6 +126,14 @@ func _ready() -> void:
 		var b = Bot.new()
 		add_child(b)
 		b.start("--smart" in OS.get_cmdline_user_args())
+	elif "--talk" in OS.get_cmdline_user_args():   # próbka powitań w konsoli
+		G.new_game()
+		G.S.clock = 1100
+		for i in 28:
+			var tg := G.mk_guest(["budget", "mid", "rich"][i % 3], {"nat": ["PL", "GB", "ES", "FR", "IT", "DE", "US", "IN", "UA"][i % 9]})
+			var tres := {"nights": 1 + i % 5}
+			print("[%s] %s" % [tg.nat, Talk.checkin(tg, tres, i % 7 == 0, i % 10 == 0)])
+		get_tree().quit()
 	elif "--brief" in OS.get_cmdline_user_args():
 		G.new_game()
 	elif "--demo" in OS.get_cmdline_user_args():
@@ -171,6 +179,20 @@ func _ready() -> void:
 				tl.position = Vector2(xx, 360)
 				cbg.add_child(tl)
 				xx += 200
+		if "--guests" in OS.get_cmdline_user_args():   # podgląd losowych gości (ekran kontrolny)
+			var gbg := ColorRect.new()
+			gbg.color = Color("9fb8a8")
+			gbg.size = Vector2(1280, 720)
+			add_child(gbg)
+			var wl := ["budget", "mid", "rich", "mid", "budget", "rich"]
+			for i in 32:
+				var gl := Looks.make(wl[i % 6], i % 2 == 0, 22 + (i * 7) % 50, ["PL", "GB", "IN", "ES", "US", "FR", "DE", "IT"][i % 8], "street" if i == 31 else "guest")
+				var gv := FaceView.new(gl, 3.4)
+				gv.full = true
+				gv.custom_minimum_size = Vector2(70, 116)
+				gv.size = Vector2(70, 116)
+				gv.position = Vector2(14 + (i % 16) * 79, 14 + (i / 16) * 150)
+				gbg.add_child(gv)
 	else:
 		intro()
 

@@ -122,9 +122,8 @@ const SKINS := ["f4d3b5", "e6b48c", "cf9569", "a8714a", "7b4b2e", "f7dcc4"]
 const HAIRS := ["1c1410", "3b2416", "6b4423", "b5833a", "dcc47e", "8a8a8a", "c9c9c9", "7a2a1a"]
 const CLOTHS := {"budget": ["6b7280", "4b5563", "7c8a5a", "8b5e3c"], "mid": ["3b82f6", "10b981", "e08a2e", "b04a6a", "5b6bc0"], "rich": ["14172e", "1f2a5c", "2b2b2b", "3a1f2e"]}
 
-func make_look(wallet: String, fem: bool) -> Dictionary:
-	return {"skin": Color(U.pick(SKINS)), "hair": Color(U.pick(HAIRS)), "style": U.pick([1, 1, 3, 0, 5]) if fem else U.pick([0, 0, 2, 4, 5, 0]),
-		"cloth": Color(U.pick(CLOTHS[wallet])), "glasses": randf() < 0.25, "beard": (not fem) and randf() < 0.3, "wallet": wallet, "fem": fem}
+func make_look(wallet: String, fem: bool, age: int = 38, nat: String = "PL", role: String = "guest") -> Dictionary:
+	return Looks.make(wallet, fem, age, nat, role)
 
 func mk_guest(wallet: String, o: Dictionary = {}) -> Dictionary:
 	var nat: String = o.nat if o.has("nat") and o.nat != "" else pick_nat()
@@ -133,8 +132,8 @@ func mk_guest(wallet: String, o: Dictionary = {}) -> Dictionary:
 	var first: String = o.first if o.has("first") else U.pick(N.f if fem else N.m)
 	var sn: Array = U.pick(N.s)
 	var sur: String = o.sur if o.has("sur") else (sn[1] if (sn.size() > 1 and fem) else sn[0])
-	var look := make_look(wallet, fem)
 	var age: int = o.age if o.has("age") else U.ri(24, 66)
+	var look := make_look(wallet, fem, age, nat)
 	var t := today_u()
 	var issue := t - U.ri(300, 2800) * 86400
 	return {"name": first + " " + sur, "first": first, "sur": sur, "nat": nat, "flag": N.flag, "fem": fem, "wallet": wallet, "look": look, "age": age,

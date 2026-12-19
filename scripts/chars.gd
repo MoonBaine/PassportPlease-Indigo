@@ -9,10 +9,12 @@ static func staff_look(key: String) -> Dictionary:
 		"wio":  # czarne włosy do ramion, mundurek w różowe kwiatki
 			var l := look("e6b48c", "15110f", 7, "9fb8c8", true)
 			l.flowers = true
+			l.eye = Color("4a2c15")
 			return l
 		"pio":  # grubszy, okrągła głowa, okulary, czarna koszulka
 			var l := look("f0c9a4", "3a2a22", 8, "17171b", false)
 			l.bigglasses = true
+			l.eye = Color("7a8a96")
 			l.gframe = Color("2a2a33")
 			l.heavy = true
 			l.round = true
@@ -20,13 +22,22 @@ static func staff_look(key: String) -> Dictionary:
 		"tad":  # stary, z wąsem
 			var l := look("cf9569", "9a9a9a", 9, "5a5f3a", false, false, false, true)
 			l.old = true
+			l.eye = Color("3b7bd6")
 			return l
-		"jol":  # krótkie kręcone, płowe, bez okularów
-			return look("f4d3b5", "d2b872", 6, "2b2b2b", true)
+		"jol":  # krótkie kręcone, płowe, bez okularów; butelkowozielony żakiet
+			var l := look("f4d3b5", "d2b872", 6, "1f5a40", true)
+			l.outfit = 2
+			l.acc = Color("f8fafc")
+			l.acc2 = Color("7fa6d9")
+			l.eye = Color("3f9a5a")
+			l.earring = true
+			l.fh = l.hair
+			return l
 		"boz":  # ciemne krótkie, wyraziste okulary
 			var l := look("f4d3b5", "1a1410", 8, "7a2e5a", true)
 			l.bigglasses = true
 			l.gframe = Color("a3173f")
+			l.eye = Color("a1752b")
 			return l
 		"fil": return look("e6b48c", "1c1410", 0, "14172e", false, true)
 	return look("f4d3b5", "3b2416", 0, "444444", false)
@@ -291,8 +302,8 @@ static func outsider() -> Dictionary:
 	g.first = "Nieznajomy"
 	g.sur = "X"
 	g.flag = ""
-	g.look.cloth = Color("3a3a2e")
-	g.look.beard = true
+	g.look = G.make_look("budget", false, U.ri(30, 66), "PL", "street")
+	g.id.look = g.look
 	var e := G.new_enc("special", g)
 	e.title = "Ktoś z ulicy w lobby"
 	e.flags = {"kind": kind, "aggro": 1 if kind == "drunk" else 0, "sec": false, "eta": 0, "porter": false, "no_walkout": true}

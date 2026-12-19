@@ -27,14 +27,14 @@ static func noresv() -> Dictionary:
 	match kind:
 		"wawel":
 			rows = [["Hotel", "Hotel Indigo Kraków Wawel Castle", false], ["Gość", g.name, false], ["Pobyt", "%s → %s (%d n.)" % [D.DAYS3[today], D.DAYS3[(today + e.nights) % 7], e.nights], false], ["Taryfa", tariff({"nonref": e.nonref}), false]]
-			e.say = "„Dzień dobry, mam rezerwację na nazwisko %s. Potwierdzenie mam w mailu.”" % g.sur
+			e.say = Talk.nores(g)
 		"wrongdate":
 			var later: int = (today + U.ri(3, 6)) % 7
 			rows = [["Hotel", "Hotel Indigo Kraków Old Town", false], ["Gość", g.name, false], ["Pobyt", "%s → %s (%d n.)" % [D.DAYS3[later], D.DAYS3[(later + e.nights) % 7], e.nights], false], ["Taryfa", tariff({"nonref": e.nonref}), false]]
-			e.say = "„Dzień dobry, mam rezerwację na %s. Jak to pan nie widzi? Przecież jest potwierdzenie!”" % g.sur
+			e.say = Talk.q(U.pick(["{hi}, mam rezerwację na %s. {mid}jak to Pan nie widzi? Przecież jest potwierdzenie!", "{hi}! Rezerwacja na %s, na pewno na dzisiaj. {mid}proszę sprawdzić jeszcze raz{tag}.", "{hi}. Na %s, na ten tydzień. Mam wszystko w mailu, nie rozumiem, o co chodzi{tag}."]) % g.sur, g)
 		_:
 			rows = [["Hotel", "Hotel Indigo Kraków Old Town", false], ["Gość", g.name, false], ["Pobyt", "%s → %s (%d n.)" % [D.DAYS3[today], D.DAYS3[(today + e.nights) % 7], e.nights], false], ["Kanał", "Booking.com", false], ["Numer", "IK%d" % U.ri(10000, 99999), false]]
-			e.say = "„Dzień dobry, rezerwacja z Bookingu na %s. Szybko poproszę, bo jestem po locie.”" % g.sur
+			e.say = Talk.q(U.pick(["{hi}, rezerwacja z Bookingu na %s. {mid}szybko poproszę, bo jestem po locie.", "{hi}! Booking, nazwisko %s. Cała doba w drodze, proszę o klucz{tag}.", "{hi}. Rezerwowa{łem|łam} przez Bookinga na %s. Mam potwierdzenie w aplikacji."]) % g.sur, g)
 			g.card_bad = true
 			e.issue = {"k": "none", "fraud": true}
 	e.docs = func(): return [{"t": "id", "g": e.g, "nophoto": false}, {"t": "paper", "title": "POTWIERDZENIE (z telefonu gościa)", "rows": rows}]

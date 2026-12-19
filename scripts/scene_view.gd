@@ -84,7 +84,7 @@ func _draw() -> void:
 	# goście
 	if not look.is_empty():
 		var p := 7.0
-		Px.person(self, look, mood, Vector2(w * 0.36 - 70, h - 34 - 34 * p + 4), p, false, nerv)
+		Px.person(self, look, mood, Vector2(w * 0.36 - 70, h - 34 - 34 * p - 26), p, false, nerv)
 	if piotr and not staff.is_empty():
 		Px.person(self, staff, "happy", Vector2(w * 0.69, h - 30 - 34 * 6.0), 6.0)
 		draw_line(Vector2(w * 0.69 + 20, h - 100), Vector2(w * 0.69 + 8, h - 40), Color("8b5e3c"), 4)
