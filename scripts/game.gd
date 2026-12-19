@@ -657,6 +657,18 @@ func load_game() -> bool:
 	brief("am")
 	return true
 
+# Skrót do testów: zaczyna od wejścia w Akt II, tak jakby Akt I był już za Tobą (romans opcjonalnie).
+func new_game_act2(love: bool = false) -> void:
+	new_game()
+	S.day = 7
+	S.week = 1
+	S.jol = 60.0
+	S.hist = []
+	if love:
+		S.affair = 2
+		S.rumors = 2
+	Act2.intro("deputy_love" if love else "promoted")
+
 func has_arg(a: String) -> bool:
 	return OS.get_cmdline_user_args().has(a)
 

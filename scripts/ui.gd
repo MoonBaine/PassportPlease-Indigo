@@ -133,6 +133,13 @@ func _ready() -> void:
 			var tres := {"nights": 1 + i % 5}
 			print("[%s] %s" % [tg.nat, Talk.checkin(tg, tres, i % 7 == 0, i % 10 == 0)])
 		get_tree().quit()
+	elif "--act2test" in OS.get_cmdline_user_args():
+		G.new_game_act2(true)
+		Act2.setup()
+		G.S.day += 1
+		G.start_day()
+		print("ACT2TEST act=%d day=%d queue=%d" % [G.S.act, G.S.day, G.S.queue.size()])
+		get_tree().quit()
 	elif "--savetest" in OS.get_cmdline_user_args():   # sprawdzenie zapisu i wczytania stanu
 		G.new_game()
 		var before: String = var_to_str(G.S)
@@ -795,6 +802,8 @@ func show_toast_log() -> void:
 
 func intro() -> void:
 	var btns: Array = [{"label": "Rozpocznij zmianę ▶", "cb": func(): G.new_game(), "cls": "gold", "id": "begin"}]
+	btns.append({"label": "Przejdź od razu do Aktu II (test)", "cb": func(): G.new_game_act2(), "cls": "", "id": "act2"})
+	btns.append({"label": "Akt II z wątkiem romansu (test)", "cb": func(): G.new_game_act2(true), "cls": "", "id": "act2love"})
 	if G.has_save():
 		btns.append({"label": "Wczytaj zapis (początek ostatniej doby)", "cb": func(): if not G.load_game(): G.new_game(), "cls": "", "id": "load"})
 	G.modal({"title": "PASSPORT, PLEASE!", "text": "RECEPCJA · %s\n\nJesteś Arek. Na recepcji stoisz od lat i widziałeś już wszystko: gości bez rezerwacji, rezerwacje bez gości, kierowników z nowymi pomysłami co miesiąc. Tym razem miarka się przebrała. Po dziesięciu latach w firmie nie dostałeś podwyżki, premia świąteczna wystarczyła na choinkę bez bombek, a w losowaniu pobytu w hotelu za granicą na wigilii pracowniczej wyciągnięto każdego, tylko nie Ciebie.\n\nPostanowiłeś, że od dziś to Ty trzymasz tę recepcję w garści. Albo coś się zmieni, albo składasz wypowiedzenie.\n\nW tygodniu przedświątecznym Kraków pęka w szwach. Jolanta zmienia ceny w ciągu dnia i chce 100%% obłożenia po jak najlepszej cenie. Wiola sprząta i narzeka, Tadek naprawia albo mówi „przecież działa”, Piotr gada, Bożena ma humory, a prezes Filip przysyła gości, którym nie wolno odmówić. Każda decyzja zostawia opinię i zmienia relacje.\n\nSpacja = pauza. Gra fanowska, postacie fikcyjne, grafika to makiety do podmiany na docelowe sprite’y." % G.nm("hotel").to_upper(),
