@@ -156,6 +156,15 @@ static func latecheck(it: Dictionary) -> Dictionary:
 		var need: bool = desire >= T
 		o.leave_at = T
 		o.piotr_clean = T >= 960
+		# Wiola: za dużo późnych wymeldowań = „moje dziewczyny nie wyrobią”
+		var ln: int = int(G.S.today.get("late_n", 0)) + 1
+		G.S.today["late_n"] = ln
+		if ln == 2:
+			G.toast("%s przez telefon: „Dwa późne wymeldowania? Moje dziewczyny dopiero zaczynają…”" % G.nm("wio"))
+		elif ln >= 3:
+			G.S.rel.wio = clampi(G.S.rel.wio - 1, -5, 5)
+			G.S["wio_ask"] = int(G.S.get("wio_ask", 0)) + 3
+			G.toast("%s: „Trzy późne wymeldowania?! Moje dziewczyny nie wyrobią ze sprzątaniem! Nie licz na szybkie pokoje.”" % G.nm("wio"))
 		var ds: float = 1.0 if need else -float(desire - T) / 120.0 * 0.8
 		if T < desire: ds = -float(desire - T) / 120.0 * 0.8
 		o.sat = clampf(o.sat + ds, 1.0, 10.0)

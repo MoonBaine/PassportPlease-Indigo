@@ -58,6 +58,7 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 	e.hint = U.pick(D.HINTS[res.wallet])
 	if rg != null: e.hint = "Znajoma twarz: to już %d. pobyt. %s" % [rg.visits + 1, e.hint]
 	if res.get("stored", false): e.sat -= 0.2
+	if res.get("grudge", false): e.sat -= 2.0
 	if res.get("fake", false):
 		apply_issue(e, "none")
 		e.issue = {"k": "fakecard", "fraud": true}
@@ -69,7 +70,7 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 		apply_issue(e, pick_issue())
 	e.say = "„Dzień dobry, mam rezerwację na %d %s. Poproszę o zameldowanie.”" % [res.nights, "noce" if res.nights > 1 else "noc"]
 	if e.early: e.say += " „Wiem, że jestem przed czasem. Czy pokój jest już gotowy? Jeśli nie, chętnie poczekam.”"
-	if res.get("stored", false): e.say = "„Dzień dobry, wróciłem po bagaż i pokój, tak jak się umawialiśmy.”"
+	if res.get("stored", false): e.say = "„Dzień dobry, wróciłem po bagaż i pokój, tak jak się umawialiśmy.”" if not res.get("grudge", false) else "„Wróciłem, jak kazał pan. Mam nadzieję, że tym razem pokój jest gotowy, skoro rano obiecywano mi coś innego.”"
 	if rg != null: e.say = "„Dzień dobry, znowu ja! Mam rezerwację na %d %s, jak zwykle.”" % [res.nights, "noce" if res.nights > 1 else "noc"]
 	if g.nat != "PL": e.say += " (Good evening, I have a reservation.)"
 	if res.get("jet2", false): e.say = "„Hiya, we are with Jet2Holiday, booking under %s. Could we check in, please?”" % res.name
@@ -264,7 +265,7 @@ static func menu(e: Dictionary) -> Array:
 				e.tier_known = true
 				G.say("„Tak, jestem w programie: %s.” (numer członkowski podany, dopisano do rezerwacji)" % D.TIERS[e.tier])
 			else:
-				G.say("„Nie, nie jestem w programie. Chętnie się zapiszę, jak już będziemy mówić o punktach.”")})
+				G.say("„Nie, nie jestem w programie. Chętnie bym się zapisał, ale… co ja z tego będę miał? Tylko maile z reklamami?”")})
 	if e.has("reg") and not e.get("greeted", false):
 		m.append({"label": "Przywitaj jak stałego gościa (po nazwisku)", "cls": "", "cb": func():
 			e.pat -= 2
@@ -292,8 +293,15 @@ static func menu(e: Dictionary) -> Array:
 	if e.get("early", false) and e.get("room") == null:
 		if e.get("asked_tier", false) and e.tier < 0 and not e.get("signup_tried", false) and not e.get("joined", false):
 			m.append({"label": "Zaproponuj wczesny check-in w zamian za zapis do klubu IHG", "cls": "", "cb": func(): signup(e, false, true)})
-		if not e.get("early_fee_asked", false):
+		if not e.get("early_fee_asked", false) or e.get("early_deal", "") == "signup":
 			m.append({"label": "Wczesny check-in za dopłatą 100 zł", "cls": "", "cb": func():
+				if e.get("early_deal", "") == "signup":
+					e.early_fee_asked = true
+					e.pat -= 12
+					e.sat -= 1.8
+					e.tags.append("rude")
+					G.say("„Chwileczkę! Zapisałem się do klubu właśnie za wczesny check-in, a teraz chce pan ode mnie 100 zł? O co tu w ogóle chodzi?!” (gość się burzy, żadnej dopłaty)")
+					return
 				e.early_fee_asked = true
 				e.pat -= 4
 				var p: float = {"budget": 0.2, "mid": 0.5, "rich": 0.7}[e.g.wallet]
@@ -306,6 +314,15 @@ static func menu(e: Dictionary) -> Array:
 					G.say("„Dopłata? Ja w IHG zawsze miałem wcześniejszy check-in w cenie.”" if e.get("tier", -1) >= 1 else "„Dopłata? Nie, dziękuję.”")})
 		m.append({"label": "Poproś %s o szybsze przygotowanie pokoju" % G.nm("wio"), "cls": "", "cb": func(): call_wiola(e)})
 		m.append({"label": "Przechowaj bagaż, poproś o powrót o 15:00", "cls": "", "cb": func():
+			if e.get("early_fee", false) or e.get("early_deal", "") == "signup":
+				# obiecany wcześniejszy pokój, a gość ma iść na kawę: awantura
+				e.sat -= 2.5
+				e.pat -= 15
+				if randf() < 0.4:
+					G.end(e, {"txt": "Gość: „Płacę (zapisuję się) za wcześniejszy pokój, a Pan odsyła mnie z bagażem na miasto?!” Zabrał walizki, zrezygnował z rezerwacji i obiecał napisać, co o tym myśli. Opinia w drodze.", "sat": 1.5, "jol": -3, "tags": ["upgrade", "rude"], "err": true})
+					return
+				e.res.grudge = true
+				G.say("„Dobrze, pójdę, ale jestem zdumiony. Wrócę o 15:00 i proszę, żeby pokój był gotowy.” (gość ma żal, wraca z pretensją)")
 			e.res.stored = true
 			G.end(e, {"txt": "Bagaż trafił do przechowalni, gość pójdzie na kawę i wróci o 15:00. Pokój będzie czekał.", "sat": 6.5, "jol": 0, "no_review": true, "requeue": e.res})})
 	if e.kind in ["checkin", "walkin"] and not e.get("asked_tour", false):
@@ -352,10 +369,21 @@ static func next_type(t: String) -> String:
 static func signup(e: Dictionary, up: bool, early := false) -> void:
 	e.pat -= 4
 	e.signup_tried = true
-	var p: float = {"budget": 0.35, "mid": 0.5, "rich": 0.5}[e.g.wallet]
-	if e.get("biz", false): p -= 0.15
-	if up: p += 0.45
-	if early: p += 0.4
+	# bez zachęty gość pyta „co z tego będę miał?”; z wczesnym check-inem lub upgrade'em zgadza się prawie zawsze
+	var p: float = {"budget": 0.12, "mid": 0.22, "rich": 0.25}[e.g.wallet]
+	if e.get("biz", false): p -= 0.08
+	if up: p = 0.88
+	if early: p = 0.85
+	if up and e.get("upsold", false):   # zapłacił już za wyższy pokój, a Ty „dajesz” upgrade za zapis
+		e.sat -= 1.0
+		e.pat -= 8
+		G.say("„Zaraz, przecież dopłaciłem za lepszy pokój! Teraz mi go pan daje w prezencie za zapis? To po co mi pan zabierał pieniądze?” (zapis odrzucony)")
+		return
+	if early and e.get("early_fee", false):
+		e.sat -= 1.0
+		e.pat -= 8
+		G.say("„Przecież już zgodziłem się zapłacić 100 zł za wcześniejszy pokój! A teraz jeszcze zapis? Zdecyduje się pan?” (zapis odrzucony)")
+		return
 	if randf() < p:
 		e.tier = 0
 		e.tier_known = true
@@ -375,20 +403,31 @@ static func signup(e: Dictionary, up: bool, early := false) -> void:
 		elif early:
 			e.early_fee = false
 			e.early_fee_asked = true
+			e.early_deal = "signup"
 			if not G.free_rooms(e.type).is_empty():
 				e.sat += 0.5
 				G.say("„Wczesny check-in za zapis? Dawaj!” (nowy członek Club; czysty pokój jest, możesz zameldować od razu)")
 			else:
 				G.say("„Zapisuję się, ale pokój musi być gotowy.” (nowy członek Club; zapytaj Wiolę o szybsze sprzątanie)")
 		else:
-			G.say("„Dobra, zapisz mnie, to chyba nic nie kosztuje.” (nowy członek Club, %s będzie zadowolona)" % G.nm("boz"))
+			G.say("„No dobrze, zapisz mnie. Niech będzie.” (nowy członek Club, %s będzie zadowolona)" % G.nm("boz"))
 	else:
 		e.sat -= 0.2
-		G.say("„Nie, dziękuję, nie lubię programów lojalnościowych i maili.”")
+		if up or early: G.say("„Nie, dziękuję, nie lubię programów lojalnościowych i maili.”")
+		else: G.say("„A co ja z tego będę miał? Nic konkretnego? To dziękuję. Może gdyby był jakiś upgrade albo wcześniejszy pokój…”")
 
 static func call_wiola(e: Dictionary) -> void:
 	e.pat -= 5
 	e.wcalls = e.get("wcalls", 0) + 1
+	var asks: int = int(G.S.get("wio_ask", 0)) + 1
+	G.S["wio_ask"] = asks
+	# im częściej ją pytasz (też w poprzednich dniach), tym częściej rzuca słuchawkę
+	var hang: float = clampf(0.10 + 0.09 * (asks - 1) - 0.04 * G.S.rel.wio - 0.1 * G.wio_mood(), 0.05, 0.65)
+	if randf() < hang:
+		e.pat -= 4
+		G.say("%s: „Znowu pokój?! Mam dwie pokojowe na całe piętro!” (rzuciła słuchawkę)" % G.nm("wio"))
+		if asks >= 4: G.S.rel.wio = clampi(G.S.rel.wio - 1, -5, 5)
+		return
 	var best = null
 	for r in G.S.rooms:
 		if G.is_dirty(r) and D.TYPES[r.type].tier >= D.TYPES[e.type].tier and (best == null or r.ready < best.ready): best = r
@@ -398,8 +437,13 @@ static func call_wiola(e: Dictionary) -> void:
 	var p: float = clampf(0.35 + 0.15 * G.S.rel.wio + 0.25 * G.wio_mood(), 0.05, 0.9)
 	if e.wcalls > 1: p *= 0.5
 	if randf() < p:
-		best.ready = G.S.clock + 10
-		G.say("%s: „No dobra, pokój %s będzie za 10 minut. Ale to nie znaczy, że tak ma być zawsze.” (rozejrzyj się za pokojem %s)" % [G.nm("wio"), best.id, best.id])
+		# nie odmawia, ale zirytowana robi to wolniej
+		var extra: int = clampi((asks - 2) * 10, 0, 40)
+		best.ready = G.S.clock + 10 + extra
+		if extra > 0:
+			G.say("%s: „Dobra, dobra… pokój %s będzie za %d minut. Ile razy dziś jeszcze?” (zirytowana, sprząta dłużej)" % [G.nm("wio"), best.id, 10 + extra])
+		else:
+			G.say("%s: „No dobra, pokój %s będzie za 10 minut. Ale to nie znaczy, że tak ma być zawsze.” (rozejrzyj się za pokojem %s)" % [G.nm("wio"), best.id, best.id])
 	else:
 		if e.wcalls > 1: G.S.rel.wio = clampi(G.S.rel.wio - 1, -5, 5)
 		G.say("%s: „Nie ma mowy, mam dwie pokojowe na całe piętro. Pokój %s będzie na %s.”" % [G.nm("wio"), best.id, U.hhmm(best.ready)])
@@ -515,6 +559,10 @@ static func upsell_room(e: Dictionary) -> void:
 	e.asked_up = true
 	e.pat -= 6
 	nag(e)
+	if e.get("signup_up", false):
+		e.sat -= 0.8
+		G.say("„Przecież dostałem już upgrade za zapis do klubu! Chce mi pan jeszcze dopłaty za kolejny?” (odmowa, gość zirytowany)")
+		return
 	var d := U.r10((G.rack(t) - G.rack(e.type)) * 0.6)
 	var p: float = {"budget": 0.1, "mid": 0.4, "rich": 0.72}[e.g.wallet] * (1.0 if e.sat > 5.5 else 0.6)
 	if e.type == "QUE": p += 0.15
@@ -525,6 +573,7 @@ static func upsell_room(e: Dictionary) -> void:
 		e.type = t
 		e.price += d
 		e.room = null
+		e.upsold = true
 		G.S.today.upsells += 1
 		var kk := int(round(d * e.nights * 0.2))
 		G.S.kick += kk

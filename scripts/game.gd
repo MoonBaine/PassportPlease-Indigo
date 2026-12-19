@@ -424,7 +424,8 @@ func start_day() -> void:
 	S.phase = "am"
 	S.hsk = [480, 495]
 	S.piotr_active = false
-	S["pio_deep"] = maxi(0, int(S.get("pio_deep", 0)) - 1)   # irytacja Piotrem słabnie z dnia na dzień
+	S["pio_deep"] = maxi(0, int(S.get("pio_deep", 0)) - 1)
+	S["wio_ask"] = maxi(0, int(S.get("wio_ask", 0)) - 2)   # irytacja Piotrem słabnie z dnia na dzień
 	S.log = []
 	S.today = {"extra": 0.0, "cash": 0, "card": 0, "premium": 0, "upsells": 0, "freeUp": 0, "deepDisc": 0, "incidents": 0, "revs": [], "served": 0, "dir": null,
 		"lost": 0, "boz_done": 0, "piotr_n": 0, "tad_coffee": false, "outsider": false, "departed": 0, "dep_revs": 0, "best_walkin": 0, "bumps": 0, "noshow": 0, "walk_sold": 0, "signups": 0, "visitors": 0, "bump_cost": 0, "over0": 0, "cancel_acc": 0, "piotr_ok": null}
@@ -640,6 +641,7 @@ func piotr_late_ok() -> bool:
 func mark_dirty(r: Dictionary, at: int, long: bool = false, piotr: bool = false) -> void:
 	var ct := float(clampi(38 - 5 * S.rel.wio, 20, 60)) * Act2.ct_mul()
 	if wio_mood() < -0.5: ct *= 1.15
+	ct *= 1.0 + 0.06 * clampf(float(S.get("wio_ask", 0)) - 2.0, 0.0, 5.0)   # Wiola zirytowana ciągłymi prośbami
 	if long: ct *= 2.5
 	if r.type == "APT": ct *= 1.6
 	if r.type == "QUE": ct *= 0.8
