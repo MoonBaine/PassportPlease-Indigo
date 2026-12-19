@@ -133,6 +133,21 @@ func _ready() -> void:
 			var tres := {"nights": 1 + i % 5}
 			print("[%s] %s" % [tg.nat, Talk.checkin(tg, tres, i % 7 == 0, i % 10 == 0)])
 		get_tree().quit()
+	elif "--checkout" in OS.get_cmdline_user_args():   # próbka wymeldowań i rozmów z Wiolą/Piotrem w konsoli
+		G.new_game()
+		G.S.clock = 540
+		for i in 16:
+			var cg := G.mk_guest("mid")
+			var co := G.mk_occ(cg, 2, 400, {"sat": [5.0, 7.0, 8.5][i % 3], "inv_missed": i == 5})
+			var ce := Checkout.build(co)
+			print("[%s] %s | %s" % [ce.flags.variant, cg.temp, ce.say])
+			print("     wskazówka: %s" % ce.hint)
+			for it in ce.menu.call(): print("     - %s" % it.label)
+		for i in 5:
+			var we := Crew.wiola()
+			print("[WIOLA/%s] %s" % [we.flags.kind, we.say])
+			for it in we.menu.call(): print("     - %s" % it.label)
+		get_tree().quit()
 	elif "--repair" in OS.get_cmdline_user_args():   # test przepływu usterek
 		G.new_game()
 		G.S.clock = 900
@@ -177,7 +192,10 @@ func _ready() -> void:
 			G.S.qi = 0
 			G.S.piotr_active = false
 		G.next_guest()
-		if "--piotr" in OS.get_cmdline_user_args(): G.S.piotr_active = true; G.changed.emit()
+		if "--piotr" in OS.get_cmdline_user_args(): Crew.piotr_start(); G.changed.emit()
+		if "--toast" in OS.get_cmdline_user_args():   # podgląd powiadomień
+			G.toast("%s: „Panie %s, kawa jest teraz płatna. Pięć złotych do skarbonki.” (−3 pkt)" % [G.nm("jol_short"), G.nm("me_voc")])
+			G.toast("%s: „Trzeci raz dzisiaj?! Bez przesady, mam też inne obowiązki.” Poszedł, ale z miną obrażonej królowej." % G.nm("pio"))
 		if "--cast" in OS.get_cmdline_user_args():   # podgląd obsady (ekran kontrolny grafik)
 			var cbg := ColorRect.new()
 			cbg.color = Color("1b2a2a")
@@ -517,6 +535,7 @@ func update_docs() -> void:
 				rows.append(["Płatność", pays[r.pay], false])
 				rows.append(["Taryfa", Events.tariff(r), false])
 				rows.append(["Płatnik", "firma" if r.pay == "invoice" else "gość (rezerwacja indywidualna)", false])
+				if r.get("inv_note", false): rows.append(["Uwagi", "Faktura na firmę (dane przy meldunku)", true])
 				docs_box.add_child(paper("POTWIERDZENIE REZERWACJI · " + r.code, rows))
 			_:
 				docs_box.add_child(paper(d.title, d.rows))
@@ -725,7 +744,9 @@ func toast_color(t: String) -> Color:
 func place_toasts() -> void:
 	if toast_box == null or scene == null: return
 	var r := scene.get_global_rect()
+	if r.size.x < 200.0: r = Rect2(0, 56, 875, 300)
 	var w := minf(620.0, r.size.x - 40.0)
+	toast_box.custom_minimum_size = Vector2(w, 260)
 	toast_box.size = Vector2(w, 260)
 	toast_box.position = Vector2(r.position.x + (r.size.x - w) / 2.0, r.end.y - 260.0 - 10.0)
 
@@ -736,12 +757,18 @@ func show_toast(t: String) -> void:
 	var col := toast_color(t)
 	var p := pc(sb(Color("0c1f19"), col, 3, 12))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.custom_minimum_size = Vector2(toast_box.custom_minimum_size.x, 0)
 	var l := lbl(t, 17, TXT, true)
+	l.custom_minimum_size = Vector2(toast_box.custom_minimum_size.x - 30.0, 0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	p.modulate.a = 0.0
 	toast_box.add_child(p)
-	while toast_box.get_child_count() > 3: toast_box.get_child(0).queue_free()
+	toast_box.size = Vector2(toast_box.custom_minimum_size.x, 260)
+	var kids: Array = toast_box.get_children()
+	for i in range(maxi(0, kids.size() - 3)):
+		toast_box.remove_child(kids[i])
+		kids[i].queue_free()
 	var secs := clampf(3.5 + t.length() * 0.055, 6.0, 12.0)
 	var tw := p.create_tween()
 	tw.tween_property(p, "modulate:a", 1.0, 0.25)
@@ -822,9 +849,11 @@ func show_modal(d: Dictionary) -> void:
 	bh.add_theme_constant_override("h_separation", 10)
 	bh.add_theme_constant_override("v_separation", 8)
 	for bd in d.get("buttons", []):
-		bh.add_child(btn(bd.label, func():
+		var mb := btn(bd.label, func():
 			G.modal_close()
-			bd.cb.call(), bd.get("cls", "")))
+			bd.cb.call(), bd.get("cls", ""))
+		mb.disabled = bool(bd.get("dis", false))
+		bh.add_child(mb)
 	modal_box.add_child(bh)
 	modal_layer.show()
 	modal_scroll.custom_minimum_size.y = 60

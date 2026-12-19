@@ -186,7 +186,7 @@ func mk_guest(wallet: String, o: Dictionary = {}) -> Dictionary:
 	var look := make_look(wallet, fem, age, nat, "guest", eth)
 	var t := today_u()
 	var issue := t - U.ri(300, 2800) * 86400
-	return {"name": first + " " + sur, "first": first, "sur": sur, "nat": nat, "eth": eth, "ptype": o.get("ptype", pick_ptype(wallet, nat, age)), "flag": N.flag, "fem": fem, "wallet": wallet, "look": look, "age": age,
+	return {"name": first + " " + sur, "first": first, "sur": sur, "nat": nat, "eth": eth, "ptype": o.get("ptype", pick_ptype(wallet, nat, age)), "temp": o.get("temp", Checkout.pick_temp()), "flag": N.flag, "fem": fem, "wallet": wallet, "look": look, "age": age,
 		"pay_pref": U.pick(["card", "card", "card", "cash", "blik"]) if nat == "PL" else U.pick(["card", "card", "card", "cash"]),
 		"id": {"no": ("ABC" if nat == "PL" else (N.code as String).substr(0, 2) + "X") + str(U.ri(100000, 999999)), "dob": t - int(age * 365.25 * 86400) - U.ri(0, 300) * 86400, "issue": issue, "exp": issue + 3650 * 86400, "country": N.cn, "look": look},
 		"card_bad": randf() < (0.12 if wallet == "budget" else 0.05), "alt": false, "nervous": false}
@@ -323,6 +323,8 @@ func add_booking(d: int, t: String, nights: int, o: Dictionary = {}) -> Dictiona
 		res.tier = 0 if q < 0.35 else (1 if q < 0.6 else (2 if q < 0.8 else (3 if q < 0.93 else 4)))
 		res.mem = "IHG %d" % U.ri(10000000, 99999999)
 		res.tier_shown = randf() < 0.7
+	res["inv"] = res.pay != "invoice" and ((biz and randf() < 0.45) or randf() < 0.05)
+	res["inv_note"] = res.inv and randf() < 0.55
 	for k in o: res[k] = o[k]
 	S.book.append(res)
 	return res
@@ -1146,6 +1148,18 @@ func close_day(force: bool = false) -> void:
 	else:
 		jolD += clampf((occ - og) * 30.0, -6.0, 5.0)
 	if avg_rev >= 0.0: jolD += (avg_rev - 7.5) * 2.0
+	var waived: float = float(T.get("waived", 0.0))
+	if waived > 0.0:
+		var tgt: float = float(S.target)
+		if total >= tgt:
+			pass   # cel wyrobiony: budżet dobrej woli nie ma znaczenia
+		elif total + waived >= tgt * 0.97:
+			var gp := minf(8.0, 2.0 + waived / 60.0)
+			jolD -= gp
+			lines.append({"t": "%s sprawdziła, skąd brak wyrobienia celu: zdjęte pozycje (%s) zrobiły różnicę. −%d pkt." % [nm("jol_short"), U.zl(waived), int(gp)], "cls": "neg"})
+		elif waived >= 200.0:
+			jolD -= 1.0
+			lines.append({"t": "Rozdane rachunki (%s zdjętych pozycji) nie pomagają, ale %s ma większe zmartwienia niż cel. −1 pkt." % [U.zl(waived), nm("jol_short")], "cls": "neg"})
 	jolD -= minf(12.0, T.incidents * 4.0)
 	jolD -= maxf(0.0, T.freeUp - 2) * 2.0
 	jolD -= maxf(0.0, T.deepDisc - 1) * 2.0

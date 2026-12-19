@@ -76,18 +76,44 @@ static func chance(id: String) -> float:
 static func price(id: String) -> int:
 	return int(U.r10(200.0 * LIST[id].pm * (1.0 + full(id))))
 
+# jedna odpowiedź na dobę: hotel albo ma pokój, albo nie ma (bez „jednak nie”); po odmowie tego samego dnia nie można dzwonić drugi raz
+static func day_answer(id: String) -> Dictionary:
+	init()
+	var s: Dictionary = G.S
+	if not s.has("hday"): s["hday"] = {}
+	var key := str(s.day)
+	if not s.hday.has(key): s.hday[key] = {}
+	return s.hday[key]
+
+static func decided(id: String) -> bool:
+	return day_answer(id).has(id)
+
+static func has_room(id: String) -> bool:
+	return bool(day_answer(id).get(id, false))
+
+static func decide(id: String) -> bool:
+	var d: Dictionary = day_answer(id)
+	if not d.has(id):
+		var ok: bool = randf() < chance(id)
+		d[id] = ok
+		if not ok: mem(id).refused += 1
+	return d[id]
+
 static func answer(id: String) -> String:
-	var f := full(id)
+	var ok: bool = decide(id)
 	var ch: String = LIST[id].charm
 	var r := rel(id)
 	if id == "wawel" and r <= -3: return "„Znowu pan? Od tygodni podbieracie nam gości. Nie.” (rozłącza się)"
 	var base := ""
-	if f < 0.4: base = "„Mamy sporo wolnych pokoi, proszę przysyłać.”"
-	elif f < 0.75: base = "„Dwa, trzy pokoje się znajdą, ale nie za darmo.”"
-	elif f < 0.92: base = "„Ostatnie pokoje, drogo, ale da się.”"
-	else: base = "„Jesteśmy pełni.”"
-	var tail: String = {"chetna": " Miło się z panem rozmawia.", "oschla": " Mam drugą linię, proszę się streszczać.", "cwaniak": " A co pan nam za to? Wiadomo, że nie za friko."}[ch]
-	if r >= 2: tail += " (Znamy się, dla pana coś załatwię.)"
+	if ok:
+		var f := full(id)
+		if f < 0.4: base = "„Mamy sporo wolnych pokoi, proszę przysyłać.”"
+		elif f < 0.75: base = "„Dwa, trzy pokoje się znajdą, ale nie za darmo.”"
+		else: base = "„Ostatnie pokoje, drogo, ale da się.”"
+	else:
+		base = U.pick(["„Jesteśmy pełni.”", "„Niestety, nic nie mamy, nawet pod schodami.”", "„Wszystko zajęte, bardzo mi przykro.”"])
+	var tail: String = {"chetna": " Miło się z panem rozmawia.", "oschla": " Mam drugą linię, proszę się streszczać.", "cwaniak": " A co pan nam za to? Wiadomo, że nie za friko." if ok else " Spróbujcie u konkurencji."}[ch]
+	if r >= 2: tail += " (Znamy się, dla pana coś załatwię.)" if ok else " (Dla pana bym znalazł, ale naprawdę nie mam.)"
 	elif r <= -2: tail += " (Nie najlepiej się dogadujemy.)"
 	return base + tail
 
@@ -100,36 +126,39 @@ static func pick(res: Dictionary, comp: int, done: Callable, cancel: Callable, n
 		var calls: int = G.S.hcalls.get(id, 0)
 		var tail := ""
 		var mm0: Dictionary = mem(id)
-		if calls >= 2: tail = " · szansa ok. %d%%" % int(chance(id) * 100)
+		if calls >= 2 and not decided(id): tail = " · szansa ok. %d%%" % int(chance(id) * 100)
 		var memo := ""
 		if mm0.calls >= 3: memo += " · profil: %s" % {"corp": "korporacyjny", "wknd": "weekendowy", "grp": "grupowy"}[h.prof]
 		if mm0.last_d >= 0 and mm0.last_d < G.S.day: memo += " · dz. %d: %s" % [mm0.last_d, "pełni" if mm0.last_f >= 0.8 else ("luzy" if mm0.last_f < 0.5 else "różnie")]
 		if mm0.taken > 0: memo += " · wzięli od nas %d×" % mm0.taken
-		btns.append({"label": "☎ %s · relacja %+d%s%s%s" % [h.n, rel(id), memo, (" · rozmów: %d" % calls) if calls > 0 else "", tail], "cls": "", "cb": func():
-			G.S.hcalls[id] = calls + 1
-			var mm: Dictionary = mem(id)
-			mm.calls += 1
-			mm.last_day = G.S.day
-			mm.last_d = G.S.day
-			mm.last_f = full(id)
-			G.S.clock += 5
-			G.changed.emit()
+		var known := ""
+		if decided(id): known = " · dziś: MAJĄ POKÓJ" if has_room(id) else " · dziś odmówili"
+		var refused_today: bool = decided(id) and not has_room(id)
+		btns.append({"label": "☎ %s · relacja %+d%s%s%s%s" % [h.n, rel(id), memo, (" · rozmów: %d" % calls) if calls > 0 else "", tail, known], "cls": "", "dis": refused_today, "cb": func():
+			var first_call: bool = not decided(id)
+			if first_call:
+				G.S.hcalls[id] = calls + 1
+				var mm: Dictionary = mem(id)
+				mm.calls += 1
+				mm.last_day = G.S.day
+				mm.last_d = G.S.day
+				mm.last_f = full(id)
+				G.S.clock += 5
+				G.changed.emit()
 			var txt: String = answer(id)
-			var b2: Array = [{"label": "Poproś o przyjęcie gościa (ok. %s)" % U.zl(price(id)) if calls >= 1 else "Poproś o przyjęcie gościa", "cls": "good", "cb": func(): try_send(id, res, comp, done, cancel, note)},
-				{"label": "Zadzwoń gdzie indziej", "cls": "", "cb": func(): pick(res, comp, done, cancel, note)}]
-			G.modal({"title": "Rozmowa: %s" % h.n, "text": "Telefon trwa, a gość stoi i się niecierpliwi (−5 min).\n" + txt, "buttons": b2})})
+			var b2: Array = []
+			if has_room(id):
+				b2.append({"label": "Poproś o przyjęcie gościa (ok. %s)" % U.zl(price(id)), "cls": "good", "cb": func(): try_send(id, res, comp, done, cancel, note)})
+			b2.append({"label": "Zadzwoń gdzie indziej", "cls": "", "cb": func(): pick(res, comp, done, cancel, note)})
+			G.modal({"title": "Rozmowa: %s" % h.n, "text": ("Telefon trwa, a gość stoi i się niecierpliwi (−5 min).\n" if first_call else "Hotel potwierdza to, co już ustaliliście.\n") + txt, "buttons": b2})})
 	btns.append({"label": "Anuluj przeniesienie", "cls": "", "cb": cancel})
-	G.modal({"title": "Dokąd przenieść gościa?", "text": note + "Który hotel zadzwonić? Szansę poznasz dopiero po rozmowach, im więcej telefonów, tym dokładniej (a każdy to 5 minut). Hotel w pełnym sezonie bierze nawet 2× więcej.", "buttons": btns})
+	G.modal({"title": "Dokąd przenieść gościa?", "text": note + "Który hotel zadzwonić? Każdy hotel odpowiada raz na dobę: jeśli mówi, że ma pokój, to ma, a po odmowie nie ma sensu dzwonić drugi raz. Telefon to 5 minut. Hotel w pełnym sezonie bierze nawet 2× więcej.", "buttons": btns})
 
 static func try_send(id: String, res: Dictionary, comp: int, done: Callable, cancel: Callable, note: String) -> void:
 	var h: Dictionary = LIST[id]
 	mem(id).last_day = G.S.day
-	if randf() < chance(id):
-		mem(id).sent += 1
-		done.call(price(id), h.n)
-	else:
-		mem(id).refused += 1
-		G.modal({"title": "Odmowa", "text": "%s: „Przepraszam, jednak nie mamy już wolnych pokoi.”" % h.n, "buttons": [{"label": "Zadzwoń do innego hotelu", "cls": "gold", "cb": func(): pick(res, comp, done, cancel, note)}, {"label": "Wróć", "cls": "", "cb": cancel}]})
+	mem(id).sent += 1
+	done.call(price(id), h.n)
 
 # --- hotele przenoszą do nas -------------------------------------------
 static func incoming() -> Dictionary:

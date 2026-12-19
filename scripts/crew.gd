@@ -74,14 +74,19 @@ static func _wio_state() -> Dictionary:
 	return {"n": dirty, "wd": (G.S.day - 1) % 7, "late": G.S.clock >= 960, "rel": int(G.S.rel.wio), "ask": int(G.S.get("wio_ask", 0)), "wm": G.wio_mood()}
 
 # {kind, text}; waga zależy od stanu gry
+static func rooms_txt(n: int) -> String:
+	if n == 1: return "1 pokój"
+	if n % 10 in [2, 3, 4] and not (n % 100 in [12, 13, 14]): return "%d pokoje" % n
+	return "%d pokoi" % n
+
 static func _wio_open() -> Dictionary:
 	var st := _wio_state()
 	var W: String = G.nm("wio")
 	var n: int = st.n
 	var pool: Array = []   # [waga, kind, tekst]
-	pool.append([3.0, "staff", "„Dziś mam dwie dziewczyny mniej: jedna chora, druga ma ‚sprawę rodzinną’. A pokoi do zrobienia %d. Matematykę każdy zna.”" % maxi(n, 3)])
-	pool.append([2.0, "staff", "„Przyszło więcej wymeldowań, niż obiecywała Jolanta. Mam %d pokoi i dwie ręce. Jedna już mnie boli.”" % maxi(n, 3)])
-	pool.append([2.0, "staff", "„Powiem to raz, Arek: %d pokoi, tyle samo wózków co wczoraj i nikt mi nie podziękował.”" % maxi(n, 3)])
+	pool.append([3.0, "staff", "„Dziś mam dwie dziewczyny mniej: jedna chora, druga ma ‚sprawę rodzinną’. A pokoi do zrobienia %s. Matematykę każdy zna.”" % rooms_txt(maxi(n, 3))])
+	pool.append([2.0, "staff", "„Przyszło więcej wymeldowań, niż obiecywała Jolanta. Mam %s i dwie ręce. Jedna już mnie boli.”" % rooms_txt(maxi(n, 3))])
+	pool.append([2.0, "staff", "„Powiem to raz, Arek: %s, tyle samo wózków co wczoraj i nikt mi nie podziękował.”" % rooms_txt(maxi(n, 3))])
 	pool.append([1.5, "supplies", "„Skończyły się ręczniki frotte i płyn do łazienek. Magazyn pusty, zamówienie przyjdzie dopiero we wtorek. Bo tak.”"])
 	pool.append([1.5, "supplies", "„Dziewczyny mówią, że ten nowy płyn do szyb wyżera dłonie. Chcą rękawic albo podwyżki. Rękawice są tańsze.”"])
 	pool.append([1.5, "supplies", "„Pralnia oddała pościel z plamami. Połowa idzie do prania drugi raz. Powiedz Jolancie, że nie zdążę z rotacją.”"])

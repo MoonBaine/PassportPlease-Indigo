@@ -12,13 +12,22 @@ Start: przeczytaj `ROADMAP.md` i `scripts/game.gd`.
 
 ## Architektura
 - Autoload `G` (`scripts/game.gd`): stan w słowniku `G.S`, kolejka wizyt (`S.queue`, `G.queue_at(it)` wstawia po czasie), spotkania `G.new_enc(kind, g)` z `menu`/`docs` jako Callable, zakończenie `G.end(e, {txt,sat,jol,rev,tags,...})`. Pozycje menu: `{label, cls, cb, dis}`.
-- Klasy pomocnicze przez `class_name`: `D, U, Stay, Chars, Specials, Campaign, Bump, Hidden, Events, Hotels, Romance, Act2, Px, FaceView, SceneView, Looks, Talk`.
+- Klasy pomocnicze przez `class_name`: `D, U, Stay, Chars, Specials, Campaign, Bump, Hidden, Events, Hotels, Romance, Act2, Px, FaceView, SceneView, Looks, Talk, Nations (+ dane NationsA/NationsB), Crew, Checkout`.
 - Wydarzenia specjalne: `Specials.build` → lista `CODED` → `Chars.build(it)` z `match it.id`.
 - Pokoje: `{id,type,occ,ooo,ooo_until,ready}`. Pokój OOS nie liczy się do obłożenia (`G.nr_eff`, `G.cap_of`).
 - Usterki: `Chars.breakdown` / `Chars.repair` (wynik naprawy przychodzi po czasie jako zdarzenie `repair`).
+- Narodowości: 30 krajów w `nations_a.gd`/`nations_b.gd` (imiona, nazwiska, wagi: weekend `wk`, służbowi `bz`, wysoki sezon `hs`). `D.NATS` składa je `Nations.build()`. Przyrostek `~a/~s/~e/~l` przy imieniu lub nazwisku to pochodzenie (skóra przez `Looks.make(..., eth)`). Gość ma też `ptype` (typ gościa) i `temp` (temperament).
+- `U.fresh(klucz, tablica, n)` losuje bez powtórzeń z ostatnich n wylosowanych.
+- Nastrój Arka (ukryty, `S.mood` -10..10, `Crew.tier()`) wpływa na to, jakie odpowiedzi pojawiają się w rozmowach z Wiolą i Piotrem (`Crew.wiola`, `Crew.piotr_*`). Relacje `S.rel.*` mają zakres -10..+10.
+- Wymeldowania: `Checkout.build` (spór, faktura zamiast paragonu, zwykłe, zgubione rzeczy, hałas). Zdejmowanie niepewnych pozycji liczy się do `S.today.waived` (budżet dobrej woli, rozliczany w `close_day`).
+- Hotele partnerskie (`Hotels`) odpowiadają raz na dobę; po odmowie nie można dzwonić ponownie.
 - Wygląd gości: `Looks.make`, rysowanie w `scripts/pixel.gd` (`Px.person`). Wygląd postaci stałych: `Chars.staff_look`.
 
 ## Pułapki GDScriptu
+- `queue_free()` nie usuwa dziecka od razu: pętla `while get_child_count() > n` się zapętli (bot zjada pamięć). Użyj `remove_child` przed `queue_free`.
+- Label z zawijaniem w kontenerze potrzebuje `custom_minimum_size.x`, inaczej liczy wysokość dla szerokości 0.
+- W napisach z `%` formatowanych przez `%` pisz `%%` (np. „10%% zniżki”).
+- `f.klucz` na brakującym kluczu słownika to błąd; używaj `f.get("klucz", domyślna)`.
 - Brak `match` wewnątrz wielowierszowych lambd.
 - `var x := wyrażenie` wymaga typowanego wyrażenia; w razie wątpliwości użyj jawnego typu.
 - Stan zmieniany w lambdach trzymaj w słowniku (np. `e.flags`), bo zmienne lokalne są kopiowane.
@@ -29,8 +38,8 @@ Binarka lokalnie: `~/tools/godot/Godot_v4.8-stable_linux.x86_64` (w chmurze trze
 - Kompilacja: `timeout 100 godot --headless --path . --quit-after 3 2>&1 | grep -E "SCRIPT|Parse|ERROR"`
 - Bot losowy: `godot --headless --path . -- --bot --verbose` (28 dób, ok. 500–580 s; użyj `timeout`). Oczekiwany koniec: `ENDING ...` bez linii `SCRIPT ERROR`.
 - Bot mądry: dodaj `--smart`.
-- Testy pomocnicze: `-- --talk` (przykładowe otwarcia dialogów), `-- --repair` (opcje w przepływie usterek).
-- Zrzuty ekranu (potrzebują `DISPLAY`): `godot --path . --write-movie /abs/name.png --fixed-fps 10 --quit-after N -- --demo [--clock=N] [--special=ID] [--cast] [--guests] [--walkin] [--piotr]`.
+- Testy pomocnicze: `-- --talk` (przykładowe otwarcia dialogów), `-- --repair` (opcje w przepływie usterek), `-- --checkout` (próbka wymeldowań i Wioli w konsoli).
+- Zrzuty ekranu (potrzebują `DISPLAY`, w chmurze `xvfb-run -a`; dodatkowe flagi: `--toast`, `--piotr`): `godot --path . --write-movie /abs/name.png --fixed-fps 10 --quit-after N -- --demo [--clock=N] [--special=ID] [--cast] [--guests] [--walkin] [--piotr]`.
 
 ## Wdrożenie
 Workflow GitHub Pages eksportuje preset „Web” przy pushu na `main`. Przy czerwonym buildzie sprawdź krok „Install Godot and export templates” (pobieranie z mirrora, fallback github.com).

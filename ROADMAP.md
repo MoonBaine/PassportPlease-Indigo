@@ -20,3 +20,9 @@ Kolejność: najpierw rzeczy widoczne w każdej sekundzie gry.
 - Balans: kary w wysokim sezonie, tydzień 2+, progi awansu (55/70), akt II.
 - Akt III / tryb nieskończony (generator bloków), więcej scenariuszy, wątki: Wawel, Jet2Holiday, inwestor.
 - Testy botem na każdym pushu (CI).
+
+## 4. Pomysły po przebudowie postaci i wymeldowań
+- Bożena i Tadek z pulami rozmów zależnymi od nastroju Arka (tak jak Wiola i Piotr).
+- Własne wątki dla typów gościa (rodzina, konferencja, podróż poślubna) poza dopiskami przy zameldowaniu.
+- Wyświetlanie budżetu dobrej woli w podsumowaniu doby (dziś tylko jako komentarz Jolanty).
+- Test balansu: szanse Wioli i Piotra przy różnych nastrojach.

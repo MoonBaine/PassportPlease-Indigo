@@ -208,7 +208,7 @@ static func breakdown(it: Dictionary = {}) -> Dictionary:
 				e.pat -= 6
 				G.say("%s wziął kawę i mruknął: „No dobra, zobaczymy.” To już coś." % G.nm("tad"))})
 		if not tad_used:
-			m.append({"label": "Zadzwoń do %s" % G.nm("tad"), "cls": "", "cb": func():
+			m.append({"label": "Zadzwoń do %s%s" % [G.nm("tad_gen"), " (już dzwoniłeś, nie odbiera)" if e.flags.tries > 0 else ""], "cls": "", "dis": e.flags.tries > 0, "cb": func():
 				e.flags.tries += 1
 				var p: float = clampf(0.2 + 0.13 * G.S.rel.tad + (0.2 if e.flags.coffee else 0.0) - 0.1 * (e.flags.tries - 1), 0.05, 0.95)
 				if randf() >= p:
@@ -438,7 +438,7 @@ static func outsider() -> Dictionary:
 			if f.eta <= 0:
 				G.end(e, {"txt": "Przyjechała ochrona i spokojnie wyprowadziła nieproszonego gościa. Zdążyli, zanim cokolwiek się stało.", "jol": 2, "no_review": true, "tags": ["secure"]})
 				return
-		if f.porter and G.S.porter == "mar" and f.aggro >= 1 and randf() < 0.45 and not f.sec_done:
+		if f.porter and G.S.porter == "mar" and f.aggro >= 1 and randf() < 0.45 and not f.get("sec_done", false):
 			f.sec_done = true
 			G.S.today.incidents += 1
 			G.end(e, {"txt": "Marcinek nie wytrzymał: „Wyjdź, bo cię wyniosę!” i popchnął pijanego na drzwi. Szyba w wejściu pękła, ktoś w lobby krzyczy, a Ty już nie zdążyłeś załatwić tego po dobroci.", "jol": -5, "no_review": true, "err": true, "tags": ["secure"]})
