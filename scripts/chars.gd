@@ -128,32 +128,7 @@ static func build(it: Dictionary) -> Dictionary:
 
 # ---------------- Wiola, HSK ----------------
 static func wiola() -> Dictionary:
-	var g := staff_guest("wio", G.nm("wio") + " (HSK)")
-	var e := G.new_enc("special", g)
-	e.title = "%s z housekeepingu" % G.nm("wio")
-	e.hint = "Wiecznie zmęczona i wiecznie niezadowolona. Pracuje za trzy."
-	e.say = "„Znowu sprzedają pokoje, których jeszcze nie posprzątałam! Wymeldowania na jedenastą, pokojowych o dwie za mało, a ja mam tylko dwie ręce. I jak zwykle wszystko spada na HSK.”"
-	e.flags.no_walkout = true
-	e.issue = {"k": "none", "fraud": false}
-	e.menu = func():
-		return [
-			{"label": "Podziękuj za ciężką pracę i zapytaj, czego potrzebuje", "cls": "good", "cb": func():
-				G.end(e, {"txt": "%s mruknęła, że „i tak za mało”, ale dostała dwa nowe wózki i trochę szacunku. Od jutra sprząta szybciej. Narzekać nie przestała." % G.nm("wio"), "jol": 0, "rel": {"wio": 1}, "no_review": true})},
-			{"label": "Poproś o priorytet dla pokoju (Jolanta chce 100%)", "cls": "", "cb": func():
-				var best = null
-				for r in G.S.rooms:
-					if r.occ == null and r.ready > G.S.clock and (best == null or r.ready < best.ready): best = r
-				if best == null:
-					G.end(e, {"txt": "Wszystkie pokoje są już gotowe, a %s i tak coś znalazła do narzekania." % G.nm("wio"), "jol": 0, "no_review": true})
-					return
-				best.ready = G.S.clock + 10
-				G.end(e, {"txt": "Pokój %s będzie gotowy za 10 minut. %s: „Ale to nie znaczy, że ktoś mi coś odpuści!” Zeszło jej to z twarzy dopiero przy windzie." % [best.id, G.nm("wio")], "jol": 1, "rel": {"wio": -1}, "no_review": true})},
-			{"label": "Zbagatelizuj: „Jakoś to będzie”", "cls": "danger", "cb": func():
-				for r in G.S.rooms:
-					if r.occ == null and r.ready > G.S.clock: r.ready += 25
-				G.end(e, {"txt": "%s odeszła w milczeniu. Pokoje sprzątane będą wolniej i, o dziwo, nikt nie był zaskoczony." % G.nm("wio"), "jol": -1, "rel": {"wio": -1}, "no_review": true})},
-		]
-	return e
+	return Crew.wiola()
 
 # ---------------- Tadek, technik: usterki w pokojach ----------------
 const FAULTS := ["klimatyzacja nie działa", "zamek w drzwiach się zacina", "prysznic leje tylko zimną wodą", "telewizor nie łapie żadnego programu", "Wi-Fi w pokoju nie działa"]
@@ -229,7 +204,7 @@ static func breakdown(it: Dictionary = {}) -> Dictionary:
 			m.append({"label": "Zanieś %s kawę z automatu i uprzejmie poproś" % G.nm("tad"), "cls": "", "cb": func():
 				e.flags.coffee = true
 				G.coffee_given()
-				G.S.rel.tad = clampi(G.S.rel.tad + 1, -5, 5)
+				G.S.rel.tad = clampi(G.S.rel.tad + 1, -10, 10)
 				e.pat -= 6
 				G.say("%s wziął kawę i mruknął: „No dobra, zobaczymy.” To już coś." % G.nm("tad"))})
 		if not tad_used:
@@ -238,7 +213,7 @@ static func breakdown(it: Dictionary = {}) -> Dictionary:
 				var p: float = clampf(0.2 + 0.13 * G.S.rel.tad + (0.2 if e.flags.coffee else 0.0) - 0.1 * (e.flags.tries - 1), 0.05, 0.95)
 				if randf() >= p:
 					e.pat -= 12
-					if e.flags.tries >= 2: G.S.rel.tad = clampi(G.S.rel.tad - 1, -5, 5)
+					if e.flags.tries >= 2: G.S.rel.tad = clampi(G.S.rel.tad - 1, -10, 10)
 					G.say("%s: „Przecież działa. U mnie działa. Nie ma mnie.” (rozłączył się)" % G.nm("tad"))
 					return
 				var r := randf()
@@ -329,7 +304,7 @@ static func repair(it: Dictionary) -> Dictionary:
 			return [{"label": "Cieszę się, że wszystko działa", "cls": "", "cb": func():
 				var s: float = BASE_SAT.get(who, 7.0)
 				_adj(o, s)
-				if who == "tad": G.S.rel.tad = clampi(G.S.rel.tad + 1, -5, 5)
+				if who == "tad": G.S.rel.tad = clampi(G.S.rel.tad + 1, -10, 10)
 				G.end(e, {"txt": "Usterka w pokoju %s naprawiona. Opinia gościa pojawi się po wymeldowaniu." % room.id, "sat": s, "jol": 1 if who in ["tad", "grz"] else 0, "tags": ["fair"], "no_review": true})}]
 		return e
 	# część albo serwis dopiero jutro: Tadek dzwoni, a Ty musisz zdecydować, co z gościem
@@ -412,7 +387,7 @@ static func filip() -> Dictionary:
 			{"label": "Najlepsze dostępne pokoje (Apartament, potem Premium)", "cls": "good", "cb": func(): place.call("Prezes będzie zadowolony.", ["APT", "PRM", "SUP", "STD"], 1.0, 1, 1)},
 			{"label": "Dwa Standardy (oszczędzaj Apartament dla płacących)", "cls": "", "cb": func():
 				if randf() < 0.45:
-					G.S.rel.fil = clampi(G.S.rel.fil - 1, -5, 5)
+					G.S.rel.fil = clampi(G.S.rel.fil - 1, -10, 10)
 					G.S.today.incidents += 0
 					G.S.jol = clampf(G.S.jol - 6.0, -20, 100)
 					G.toast("%s zadzwonił do Jolanty: „co to za Standardy dla moich ludzi?!” (−6 pkt)" % G.nm("fil"))
@@ -582,60 +557,7 @@ static func boz_check() -> Dictionary:
 
 # ---------------- Piotr (nakładka na obsługę gościa) ----------------
 static func piotr_menu() -> Array:
-	var s: Dictionary = G.S
-	return [
-		{"label": "Wysłuchaj jego historii do końca", "cls": "", "cb": func():
-			s.piotr_active = false
-			s.rel.pio = clampi(s.rel.pio + 1, -5, 5)
-			G.E.pat -= 14
-			if randf() < 0.12 and s.evidence < 5:
-				s.evidence += 1
-				G.toast("%s przy okazji wspomina, kto i kiedy ogląda kotki zamiast pracować. Masz haka na Bożenę." % G.nm("pio"))
-			else:
-				G.toast("%s opowiedział wszystko ze szczegółami i odszedł szczęśliwy. Gość czekał." % G.nm("pio"))
-			G.changed.emit()},
-		{"label": "Poproś Piotra o deep cleaning toalety na dole", "cls": "good", "cb": func():
-			s.piotr_active = false
-			var n: int = int(s.get("pio_deep", 0)) + 1
-			s["pio_deep"] = n
-			var dirty: bool = s.lobby_dirty
-			if n == 1 or (n == 2 and dirty):
-				s.rel.pio = clampi(s.rel.pio + 1, -5, 5)
-				s.lobby_dirty = false
-				G.E.pat -= 3
-				G.toast("%s pobiegł z mopem. Szczęśliwy człowiek." % G.nm("pio"))
-			elif n == 2:
-				G.E.pat -= 4
-				G.toast("%s: „Przecież dopiero co szorowałem… no dobra, jeszcze raz.” Westchnął, ale poszedł." % G.nm("pio"))
-				s.lobby_dirty = false
-			elif n == 3:
-				s.rel.pio = clampi(s.rel.pio - 1, -5, 5)
-				G.E.pat -= 6
-				s.lobby_dirty = false
-				G.toast("%s: „Trzeci raz dzisiaj?! Bez przesady, mam też inne obowiązki.” Poszedł, ale z miną obrażonej królowej." % G.nm("pio"))
-			else:
-				s.rel.pio = clampi(s.rel.pio - 2, -5, 5)
-				G.E.pat -= 8
-				G.toast("%s: „Nie! Dość! Toaleta jest czysta, a ja nie jestem Twoim służącym.” Nie ruszył palcem." % G.nm("pio"))
-			G.changed.emit()},
-		{"label": "Daj mu kawę i zagadaj: „Wpadnij później, pogadamy”", "cls": "", "cb": func():
-			s.piotr_active = false
-			s.rel.pio = clampi(s.rel.pio + 1, -5, 5)
-			G.E.pat -= 8
-			G.coffee_given()
-			G.toast("%s odszedł zadowolony. Kawa zrobiła robotę." % G.nm("pio"))
-			G.changed.emit()},
-		{"label": "Powiedz stanowczo, że masz gości", "cls": "danger", "cb": func():
-			if randf() < 0.6:
-				s.piotr_active = false
-				s.rel.pio = clampi(s.rel.pio - 1, -5, 5)
-				G.toast("%s odszedł obrażony." % G.nm("pio"))
-			else:
-				s.rel.pio = clampi(s.rel.pio - 2, -5, 5)
-				G.E.pat -= 6
-				G.toast("%s urażony zostaje i opowiada, że kiedyś to były czasy." % G.nm("pio"))
-			G.changed.emit()},
-	]
+	return Crew.piotr_menu()
 
 static func clean_self() -> void:
 	G.S.lobby_dirty = false
@@ -647,7 +569,7 @@ static func clean_self() -> void:
 static func call_piotr() -> void:
 	G.S.lobby_dirty = false
 	G.S.piotr_pending = true
-	G.S.rel.pio = clampi(G.S.rel.pio + 1, -5, 5)
+	G.S.rel.pio = clampi(G.S.rel.pio + 1, -10, 10)
 	G.toast("%s już biegnie z wiadrem. (I zaraz zacznie gadać.)" % G.nm("pio"))
 	G.changed.emit()
 

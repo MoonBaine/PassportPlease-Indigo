@@ -89,7 +89,7 @@ static func cancel_call() -> Dictionary:
 	var cands: Array = G.S.book.filter(func(r): return r.status == "booked" and (r.arr == G.S.day or (r.arr == G.S.day + 1 and randf() < 0.4)) and not r.noshow)
 	if cands.is_empty(): return Chars.wiola()
 	var res: Dictionary = U.pick(cands)
-	var g: Dictionary = G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur})
+	var g: Dictionary = G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur, "eth": res.get("eth", "")})
 	g.look = {}
 	var e := G.new_enc("special", g)
 	e.title = "Telefon: chce anulować rezerwację %s" % res.code
@@ -162,7 +162,7 @@ static func latecheck(it: Dictionary) -> Dictionary:
 		if ln == 2:
 			G.toast("%s przez telefon: „Dwa późne wymeldowania? Moje dziewczyny dopiero zaczynają…”" % G.nm("wio"))
 		elif ln >= 3:
-			G.S.rel.wio = clampi(G.S.rel.wio - 1, -5, 5)
+			G.S.rel.wio = clampi(G.S.rel.wio - 1, -10, 10)
 			G.S["wio_ask"] = int(G.S.get("wio_ask", 0)) + 3
 			G.toast("%s: „Trzy późne wymeldowania?! Moje dziewczyny nie wyrobią ze sprzątaniem! Nie licz na szybkie pokoje.”" % G.nm("wio"))
 		var ds: float = 1.0 if need else -float(desire - T) / 120.0 * 0.8
@@ -209,7 +209,7 @@ static func latecheck(it: Dictionary) -> Dictionary:
 					o.tier = 0
 					G.S.signups += 1
 					G.S.today.signups += 1
-					G.S.rel.boz = clampi(G.S.rel.boz + 1, -5, 5)
+					G.S.rel.boz = clampi(G.S.rel.boz + 1, -10, 10)
 					o.tags.append("recog")
 					grant.call(840, 0)
 				else:

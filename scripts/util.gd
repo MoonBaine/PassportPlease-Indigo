@@ -9,6 +9,23 @@ static func rnd(a: float, b: float) -> float:
 static func pick(a: Array):
 	return a[randi() % a.size()]
 
+# pamięć ostatnio wylosowanych pozycji: ta sama pozycja nie wraca przez n kolejnych losowań danego klucza
+static var _mem: Dictionary = {}
+
+static func fresh(key: String, a: Array, n: int = 4):
+	if a.size() <= 1: return a[0] if a.size() == 1 else null
+	var hist: Array = _mem.get(key, [])
+	var lim: int = mini(n, a.size() - 1)
+	var v = a[randi() % a.size()]
+	var tries := 0
+	while hist.has(v) and tries < 20:
+		v = a[randi() % a.size()]
+		tries += 1
+	hist.append(v)
+	while hist.size() > lim: hist.pop_front()
+	_mem[key] = hist
+	return v
+
 static func chance(p: float) -> bool:
 	return randf() < p
 

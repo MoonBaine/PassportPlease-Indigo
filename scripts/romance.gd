@@ -71,7 +71,7 @@ static func gossip(chance: float) -> void:
 	var p := chance + (0.15 if s.act == 2 else 0.0) + (0.1 if s.rel.pio < 0 else 0.0) - (0.1 if s.rel.pio >= 2 else 0.0)
 	if randf() < p:
 		s.rumors += 1
-		s.rel.boz = clampi(s.rel.boz - 1, -5, 5)
+		s.rel.boz = clampi(s.rel.boz - 1, -10, 10)
 		G.toast("Piotr opowiada na korytarzu, że Dyrektor Sprzedaży ma wyjątkowo dużo „omówień wyników” z recepcjonistą. Plotki: %d." % s.rumors)
 
 # --- spotkanie w gabinecie ---------------------------------------------------

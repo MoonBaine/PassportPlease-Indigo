@@ -190,10 +190,10 @@ static func boz_task(it: Dictionary) -> Dictionary:
 			e.say = "„%s twierdzi, że %s znowu zostawił mokrą podłogę w lobby. %s twierdzi, że to jej piętro. Rozstrzygnij.”" % [G.nm("wio"), G.nm("pio"), G.nm("pio")]
 			e.menu = func(): return [
 				{"label": "Stań po stronie %s" % G.nm("wio"), "cls": "", "cb": func():
-					s.rel.wio = clampi(s.rel.wio + 1, -5, 5); s.rel.pio = clampi(s.rel.pio - 1, -5, 5)
+					s.rel.wio = clampi(s.rel.wio + 1, -10, 10); s.rel.pio = clampi(s.rel.pio - 1, -10, 10)
 					G.end(e, {"txt": "Wiola zadowolona (pierwszy raz w historii), Piotr obrażony.", "jol": 0, "no_review": true})},
 				{"label": "Stań po stronie %s" % G.nm("pio"), "cls": "", "cb": func():
-					s.rel.pio = clampi(s.rel.pio + 1, -5, 5); s.rel.wio = clampi(s.rel.wio - 1, -5, 5)
+					s.rel.pio = clampi(s.rel.pio + 1, -10, 10); s.rel.wio = clampi(s.rel.wio - 1, -10, 10)
 					G.end(e, {"txt": "Piotr dziękuje długą opowieścią. Wiola przestała z Tobą rozmawiać.", "jol": 0, "no_review": true})},
 				{"label": "Ustal sprawiedliwy grafik sprzątania (20 min)", "cls": "good", "cb": func():
 					s.team += 1
@@ -205,13 +205,13 @@ static func boz_task(it: Dictionary) -> Dictionary:
 			e.say = "„Panie zastępco, potrzebuję dwóch tysięcy na rury. Inaczej coś pęknie. A jak pęknie, to będzie moja wina, jakby co.”"
 			e.menu = func(): return [
 				{"label": "Zatwierdź (−300 zł dziś, mniej usterek)", "cls": "good", "cb": func():
-					s.today.extra -= 300; s.rel.tad = clampi(s.rel.tad + 2, -5, 5); s.fault_debt = 0
+					s.today.extra -= 300; s.rel.tad = clampi(s.rel.tad + 2, -10, 10); s.fault_debt = 0
 					G.end(e, {"txt": "Tadek wzrusza ramionami i idzie naprawiać. Po raz pierwszy z własnej woli.", "jol": -1, "no_review": true})},
 				{"label": "Odmów („przecież działa”)", "cls": "", "cb": func():
-					s.rel.tad = clampi(s.rel.tad - 1, -5, 5); s.fault_debt += 1
+					s.rel.tad = clampi(s.rel.tad - 1, -10, 10); s.fault_debt += 1
 					G.end(e, {"txt": "Tadek: „To jak pęknie, to proszę pamiętać, kto mówił.”", "jol": 1, "no_review": true})},
 				{"label": "Odeślij do Filipa (traci Twój czas, wizerunek)", "cls": "", "cb": func():
-					s.clock += 15; s.rel.fil = clampi(s.rel.fil - 1, -5, 5)
+					s.clock += 15; s.rel.fil = clampi(s.rel.fil - 1, -10, 10)
 					G.end(e, {"txt": "Filip nie lubi, gdy zastępca przerzuca drobiazgi na prezesa.", "jol": 0, "no_review": true})}]
 		"urlop":
 			e.title = "Urlopy w zespole"
@@ -234,7 +234,7 @@ static func boz_task(it: Dictionary) -> Dictionary:
 				{"label": "Przeproś i zaproponuj rekompensatę (−150 zł)", "cls": "good", "cb": func(): G.end(e, {"txt": "Gość uspokojony. Opinia będzie znośna.", "sat": 7, "jol": 0, "rev": -150, "no_review": true})},
 				{"label": "Wyjaśnij procedury", "cls": "", "cb": func(): G.end(e, {"txt": "Gość wyszedł, ale niezadowolony.", "sat": 4, "jol": 0, "no_review": true})},
 				{"label": "Zwal na %s" % G.nm("boz"), "cls": "danger", "cb": func():
-					s.rel.boz = clampi(s.rel.boz - 1, -5, 5)
+					s.rel.boz = clampi(s.rel.boz - 1, -10, 10)
 					G.end(e, {"txt": "Gość zadowolony, Bożena dowie się o tym od Piotra.", "sat": 7, "jol": 0, "no_review": true})}]
 	return e
 
@@ -249,16 +249,16 @@ static func fil_favor(it: Dictionary) -> Dictionary:
 	e.issue = {"k": "none", "fraud": false}
 	e.menu = func(): return [
 		{"label": "Załatw wszystko osobiście (−200 zł amenities, +2 u prezesa)", "cls": "good", "cb": func():
-			s.rel.fil = clampi(s.rel.fil + 2, -5, 5); s.today.extra -= 200; s.clock += 15
+			s.rel.fil = clampi(s.rel.fil + 2, -10, 10); s.today.extra -= 200; s.clock += 15
 			G.end(e, {"txt": "Prezes zadowolony. „Ten chłopak ma głowę.” (zapamiętał)", "jol": -1, "no_review": true})},
 		{"label": "Wpisz na SAO bez pytań (+1)", "cls": "", "cb": func():
-			s.rel.fil = clampi(s.rel.fil + 1, -5, 5)
+			s.rel.fil = clampi(s.rel.fil + 1, -10, 10)
 			G.end(e, {"txt": "Bez problemu. Jolanta zobaczy niższy ADR i będzie dopytywać.", "jol": -2, "no_review": true})},
 		{"label": "Powiedz Jolancie (−2 u prezesa)", "cls": "", "cb": func():
-			s.rel.fil = clampi(s.rel.fil - 2, -5, 5)
+			s.rel.fil = clampi(s.rel.fil - 2, -10, 10)
 			G.end(e, {"txt": "Jolanta ceni lojalność. Prezes dowiaduje się, kto doniósł.", "jol": 3, "no_review": true})},
 		{"label": "Odmów (−2 u prezesa)", "cls": "danger", "cb": func():
-			s.rel.fil = clampi(s.rel.fil - 2, -5, 5)
+			s.rel.fil = clampi(s.rel.fil - 2, -10, 10)
 			G.end(e, {"txt": "Prezes zatrzymuje się na chwilę. „Zapamiętam.”", "jol": 0, "no_review": true})}]
 	return e
 
@@ -279,7 +279,7 @@ static func papers(it: Dictionary) -> Dictionary:
 			G.end(e, {"txt": "Masz kopię. Teraz trzeba z niej umiejętnie skorzystać.", "jol": 0, "no_review": true})},
 		{"label": "Odłóż, nie widziałeś", "cls": "", "cb": func(): G.end(e, {"txt": "Nic nie widziałeś. Spokojny sen.", "jol": 0, "no_review": true})},
 		{"label": "Zanieś Bożenie (haki +1, ale Jolanta się dowie)", "cls": "danger", "cb": func():
-			s.ev_jol += 1; s.susp += 2; s.rel.boz = clampi(s.rel.boz + 1, -5, 5)
+			s.ev_jol += 1; s.susp += 2; s.rel.boz = clampi(s.rel.boz + 1, -10, 10)
 			G.end(e, {"txt": "Bożena oczy otworzyła szerzej, niż przez rok. Jolanta usłyszy o tym pewnie jeszcze dziś.", "jol": -2, "no_review": true})}]
 	return e
 
@@ -312,7 +312,7 @@ static func week_end() -> void:
 		s.team -= 1
 		txt += "\n%s zaczyna działać: odbiera Ci część obowiązków i miesza w grafiku (−8 pkt, zespół −1)." % jn
 	if s.susp >= 5:
-		s.rel.fil = clampi(s.rel.fil - 3, -5, 5)
+		s.rel.fil = clampi(s.rel.fil - 3, -10, 10)
 		txt += "\nDo prezesa dotarła wersja %s o Tobie (−3 u prezesa)." % jn
 	txt += "\n\nBilans: wygrane %d, przegrane %d · haki na %s: %d · zespół: %d · prezes: %+d · plotki: %d." % [s.duel_w, s.duel_l, jn, s.ev_jol, s.team, s.rel.fil, s.rumors]
 	var b: Array = []

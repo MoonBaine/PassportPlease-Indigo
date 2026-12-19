@@ -29,6 +29,11 @@ const FOREIGN := {
 		"mid": ["Accha", "Arre", "Yaar", "Theek hai", "Basically"]},
 }
 
+static func foreign(nat: String) -> Dictionary:
+	if FOREIGN.has(nat): return FOREIGN[nat]
+	var N: Dictionary = D.NATS.get(nat, {})
+	return N.get("talk", {})
+
 # ---------- narzędzia ----------
 static func nights_txt(n: int) -> String:
 	if n == 1: return "1 noc"
@@ -40,20 +45,21 @@ static func hi(g: Dictionary) -> String:
 	var c: int = G.S.clock
 	var pl: Array = ["Dzień dobry", "Dzień dobry", "Witam", "Dobry"] if c < 1020 else ["Dobry wieczór", "Dobry wieczór", "Witam", "Dobry"]
 	if c < 600: pl = ["Dzień dobry", "Dzień dobry", "Witam"]
-	if nat == "PL" or not FOREIGN.has(nat) or randf() < 0.22: return U.pick(pl)
-	return U.pick(FOREIGN[nat].hi)
+	var F0: Dictionary = foreign(nat)
+	if nat == "PL" or F0.is_empty() or randf() < 0.22: return U.fresh("hi_pl", pl, 2)
+	return U.fresh("hi_" + nat, F0.hi, 2)
 
 static func tag(g: Dictionary) -> String:
-	var F: Dictionary = FOREIGN.get(g.get("nat", "PL"), {})
+	var F: Dictionary = foreign(g.get("nat", "PL"))
 	if F.is_empty() or randf() > 0.55: return ""
-	return U.pick(F.tag)
+	return U.fresh("tag_" + g.get("nat", "PL"), F.tag, 2)
 
 static func mid(g: Dictionary) -> String:
 	var nat: String = g.get("nat", "PL")
-	var F: Dictionary = FOREIGN.get(nat, {})
+	var F: Dictionary = foreign(nat)
 	if F.is_empty() or randf() > 0.5: return ""
 	if nat == "ES" and randf() < 0.55: return "Sí, "
-	return U.pick(F.mid) + ", "
+	return U.fresh("mid_" + nat, F.mid, 2) + ", "
 
 # rozwija {hi} {tag} {mid}, własne zmienne oraz formy płci {em|am}
 static func render(t: String, g: Dictionary, vars: Dictionary = {}) -> String:
@@ -154,6 +160,19 @@ const NORES := [
 	"{hi}. {mid}nazywam się {sur}, rezerwowa{łem|łam} u Was pokój. Proszę sprawdzić.",
 ]
 
+# dopiski zależne od typu gościa (niezależnie od narodowości)
+const PTYPE := {
+	"solo": ["Jestem sam{em|a}, więc jeśli jest cichszy pokój, wezmę.", "Jadę w pojedynkę, bez planu, zobaczymy, co z tego wyjdzie.", "Przyjecha{łem|łam} odpocząć od wszystkich."],
+	"couple": ["Przyjechaliśmy na romantyczny weekend.", "Jedziemy we dwoje, bez dzieci, więc proszę o ciszę.", "Mąż marzy o piwie, ja o spacerze po Kazimierzu."],
+	"family": ["Mamy ze sobą dzieci, więc jeśli mogą być blisko siebie, bardzo proszę.", "Dzieci są zmęczone po drodze, najlepiej jak najszybciej do pokoju.", "Wieliczka jutro, Wawel pojutrze, dzieci jeszcze o tym nie wiedzą."],
+	"friends": ["Jest nas paru znajomych, ale spokojnie, jesteśmy grzeczni.", "Weekend z paczką, więc możemy być trochę głośniejsi.", "Kumple już czekają w barze, ja tylko po klucz."],
+	"business": ["Jestem tu służbowo, jutro od rana spotkania.", "Proszę o fakturę na firmę, wolałbym nie zapomnieć.", "Wyjazd służbowy, więc najlepiej jakiś stolik do pracy w pokoju."],
+	"senior": ["Proszę mówić trochę głośniej, mam słabszy słuch.", "Czy winda działa? Schody są dla mnie za wysokie.", "Przyjeżdżam do Krakowa od lat, ale hotel pierwszy raz."],
+	"honeymoon": ["Jesteśmy w podróży poślubnej, jeśli to coś zmienia.", "Dopiero co wzięliśmy ślub, więc może ktoś ma w zanadrzu butelkę?"],
+	"student": ["Studiuję, więc jeśli jest jakaś zniżka, to chętnie.", "Zostawiłem pół budżetu w pociągu, więc będę liczyć każdą złotówkę."],
+	"conference": ["Jestem na konferencji, przyjechało nas całe trio z firmy.", "Konferencja zaczyna się jutro o ósmej, więc budzik poproszę."],
+}
+
 static func checkin(g: Dictionary, res: Dictionary, early: bool, regular: bool) -> String:
 	var pool: Array = CHECKIN
 	var r := randf()
@@ -161,12 +180,13 @@ static func checkin(g: Dictionary, res: Dictionary, early: bool, regular: bool) 
 	elif g.wallet == "budget" and r < 0.4: pool = CHECKIN_CURT
 	elif g.wallet == "rich" and r < 0.45: pool = CHECKIN_RICH
 	elif G.S.clock >= 1320 and r < 0.4: pool = CHECKIN_TIRED
-	var t: String = U.pick(pool)
+	var t: String = U.fresh("ci_" + str(pool.size()), pool, 5)
 	if early: t += " " + U.pick(EARLY_ADD)
+	elif not regular and randf() < 0.4 and PTYPE.has(g.get("ptype", "")): t += " " + U.fresh("pt_" + g.ptype, PTYPE[g.ptype], 3)
 	return q(t, g, {"n": nights_txt(res.nights), "sur": g.sur})
 
 static func walkin(g: Dictionary, room: String, nights: int) -> String:
-	return q(U.pick(WALKIN), g, {"n": nights_txt(nights), "room": room})
+	return q(U.fresh("walkin", WALKIN, 3), g, {"n": nights_txt(nights), "room": room})
 
 static func nores(g: Dictionary) -> String:
 	return q(U.pick(NORES), g, {"sur": g.sur})

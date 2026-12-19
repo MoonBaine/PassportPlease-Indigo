@@ -50,17 +50,8 @@ const PIOTR_STORIES := [
 	"A Bożena znowu przy kasie ogląda te filmiki z kotami. Tylko ja nic nie mówię.",
 ]
 
-const NATS := {
-	"PL": {"w": 36, "flag": "PL", "code": "POL", "cn": "Polska", "m": ["Marek","Tomasz","Piotr","Krzysztof","Jakub","Michał","Andrzej","Paweł"], "f": ["Anna","Katarzyna","Magdalena","Ewa","Joanna","Agnieszka","Monika"], "s": [["Kowalski","Kowalska"],["Nowak","Nowak"],["Wiśniewski","Wiśniewska"],["Wójcik","Wójcik"],["Lewandowski","Lewandowska"],["Zieliński","Zielińska"],["Dąbrowski","Dąbrowska"]]},
-	"GB": {"w": 12, "flag": "GB", "code": "GBR", "cn": "United Kingdom", "m": ["James","Oliver","Daniel","Harry","Tom"], "f": ["Emily","Charlotte","Olivia","Hannah"], "s": [["Smith"],["Walker"],["Taylor"],["Brown"]]},
-	"US": {"w": 10, "flag": "US", "code": "USA", "cn": "United States", "m": ["Michael","Robert","Ethan","David"], "f": ["Jessica","Sarah","Linda","Emma"], "s": [["Miller"],["Johnson"],["Anderson"],["Cohen"]]},
-	"DE": {"w": 12, "flag": "DE", "code": "DEU", "cn": "Deutschland", "m": ["Lukas","Jürgen","Stefan","Matthias"], "f": ["Anja","Katrin","Sabine","Lena"], "s": [["Müller"],["Schneider"],["Becker"],["Hoffmann"]]},
-	"IT": {"w": 8, "flag": "IT", "code": "ITA", "cn": "Italia", "m": ["Marco","Giovanni","Luca"], "f": ["Giulia","Francesca","Chiara"], "s": [["Rossi"],["Bianchi"],["Romano"],["Conti"]]},
-	"FR": {"w": 8, "flag": "FR", "code": "FRA", "cn": "France", "m": ["Julien","Antoine","Pierre"], "f": ["Camille","Élodie","Margaux"], "s": [["Dubois"],["Moreau"],["Laurent"],["Petit"]]},
-	"UA": {"w": 7, "flag": "UA", "code": "UKR", "cn": "Україна", "m": ["Andrii","Oleksandr","Taras"], "f": ["Oksana","Iryna","Olha"], "s": [["Shevchenko"],["Melnyk"],["Bondarenko"]]},
-	"IN": {"w": 0, "flag": "IN", "code": "IND", "cn": "India", "m": ["Rohan","Arjun","Vikram","Karan"], "f": ["Priya","Ananya","Neha","Isha"], "s": [["Mehta"],["Kulkarni"],["Sharma"],["Iyer"]]},
-	"ES": {"w": 7, "flag": "ES", "code": "ESP", "cn": "España", "m": ["Javier","Carlos","Diego"], "f": ["Lucía","Marta","Carmen"], "s": [["García"],["Fernández"],["López"],["Ruiz"]]},
-}
+# narodowości: dane w NationsA / NationsB, składane przez Nations.build()
+static var NATS: Dictionary = Nations.build()
 const HINTS := {
 	"budget": ["Plecak, trampki, telefon z pękniętym ekranem.", "Zmęczony, w bluzie, liczy drobne w kieszeni.", "Torba sportowa, tani zegarek, rozglądający się wzrok."],
 	"mid": ["Porządna kurtka, walizka na kółkach.", "Wygląda na kogoś, kto sam planował wyjazd w Excelu.", "Elegancka torba, telefon w dłoni i ślad zmęczenia."],

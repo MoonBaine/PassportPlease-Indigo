@@ -40,7 +40,7 @@ static func pick_issue(safe := false) -> String:
 
 static func build_checkin(it: Dictionary) -> Dictionary:
 	var res: Dictionary = it.res
-	var g := G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur})
+	var g := G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur, "eth": res.get("eth", "")})
 	var e := G.new_enc("checkin", g)
 	e.res = res
 	e.sat = 8.0
@@ -245,7 +245,7 @@ static func apply_issue(e: Dictionary, k: String) -> void:
 				g.nervous = true
 			else:
 				var N: Dictionary = D.NATS[g.nat]
-				e.res.name = (U.pick(N.m) if g.fem else U.pick(N.f)) + " " + g.sur + " (+1)"
+				e.res.name = Nations.first_of(U.pick(N.m if g.fem else N.f))[0] + " " + g.sur + " (+1)"
 		"photo":
 			g.id.look = G.make_look(g.wallet, not g.fem, g.age, g.nat)
 			e.issue.fraud = true
@@ -485,7 +485,7 @@ static func signup(e: Dictionary, up: bool, early := false) -> void:
 		e.sat += 0.3
 		G.S.today.signups += 1
 		G.S.signups += 1
-		G.S.rel.boz = clampi(G.S.rel.boz + 1, -5, 5)
+		G.S.rel.boz = clampi(G.S.rel.boz + 1, -10, 10)
 		if G.S.boz.alert > 0: G.S.boz.alert -= 1
 		if up:
 			var nt := next_type(e.type)
@@ -520,7 +520,7 @@ static func call_wiola(e: Dictionary) -> void:
 	if randf() < hang:
 		e.pat -= 4
 		G.say("%s: „Znowu pokój?! Mam dwie pokojowe na całe piętro!” (rzuciła słuchawkę)" % G.nm("wio"))
-		if asks >= 4: G.S.rel.wio = clampi(G.S.rel.wio - 1, -5, 5)
+		if asks >= 4: G.S.rel.wio = clampi(G.S.rel.wio - 1, -10, 10)
 		return
 	var best = null
 	for r in G.S.rooms:
@@ -539,13 +539,13 @@ static func call_wiola(e: Dictionary) -> void:
 		else:
 			G.say("%s: „No dobra, pokój %s będzie za 10 minut. Ale to nie znaczy, że tak ma być zawsze.” (rozejrzyj się za pokojem %s)" % [G.nm("wio"), best.id, best.id])
 	else:
-		if e.wcalls > 1: G.S.rel.wio = clampi(G.S.rel.wio - 1, -5, 5)
+		if e.wcalls > 1: G.S.rel.wio = clampi(G.S.rel.wio - 1, -10, 10)
 		G.say("%s: „Nie ma mowy, mam dwie pokojowe na całe piętro. Pokój %s będzie na %s.”" % [G.nm("wio"), best.id, U.hhmm(best.ready)])
 
 # ---- no-show ----
 static func build_noshow(it: Dictionary) -> Dictionary:
 	var res: Dictionary = it.res
-	var g := G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur})
+	var g := G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur, "eth": res.get("eth", "")})
 	var e := G.new_enc("noshow", g)
 	g.look = {}
 	e.res = res

@@ -129,14 +129,36 @@ func boz_factor() -> float:
 	return f
 
 # ---------------- goście ----------------
-func pick_nat() -> String:
+# losuje narodowość; wagi zależą od dnia tygodnia (UK i inni w weekend), rodzaju gościa i sezonu
+func pick_nat(d: int = -1, biz: bool = false) -> String:
+	if d < 0: d = int(S.get("day", 1))
+	var wd := (d - 1) % 7
+	var sn := season_of(d)
+	var ws := {}
 	var tot := 0.0
-	for k in D.NATS: tot += D.NATS[k].w
-	var r := randf() * tot
 	for k in D.NATS:
-		r -= D.NATS[k].w
+		var N: Dictionary = D.NATS[k]
+		var w: float = N.w
+		if wd >= 3: w *= N.wk
+		if biz: w *= N.bz
+		if sn == "high": w *= N.hs
+		ws[k] = w
+		tot += w
+	var r := randf() * tot
+	for k in ws:
+		r -= ws[k]
 		if r < 0: return k
 	return "PL"
+
+# typ gościa niezależny od narodowości: wpływa na rozmowę i dopiski w opisie
+func pick_ptype(wallet: String, nat: String, age: int) -> String:
+	if age >= 62 and randf() < 0.5: return "senior"
+	var pool: Array
+	match wallet:
+		"budget": pool = ["student", "student", "friends", "friends", "solo", "solo", "solo", "couple"]
+		"rich": pool = ["couple", "couple", "business", "business", "solo", "solo", "honeymoon", "senior", "family"]
+		_: pool = ["couple", "couple", "couple", "family", "family", "solo", "solo", "business", "friends", "conference"]
+	return U.pick(pool)
 
 func pick_wallet() -> String:
 	var q := clampf((rating() - 8.4) * 0.1 + S.buzz * 0.08, -0.1, 0.2)
@@ -149,21 +171,22 @@ const SKINS := ["f4d3b5", "e6b48c", "cf9569", "a8714a", "7b4b2e", "f7dcc4"]
 const HAIRS := ["1c1410", "3b2416", "6b4423", "b5833a", "dcc47e", "8a8a8a", "c9c9c9", "7a2a1a"]
 const CLOTHS := {"budget": ["6b7280", "4b5563", "7c8a5a", "8b5e3c"], "mid": ["3b82f6", "10b981", "e08a2e", "b04a6a", "5b6bc0"], "rich": ["14172e", "1f2a5c", "2b2b2b", "3a1f2e"]}
 
-func make_look(wallet: String, fem: bool, age: int = 38, nat: String = "PL", role: String = "guest") -> Dictionary:
-	return Looks.make(wallet, fem, age, nat, role)
+func make_look(wallet: String, fem: bool, age: int = 38, nat: String = "PL", role: String = "guest", eth: String = "") -> Dictionary:
+	return Looks.make(wallet, fem, age, nat, role, eth)
 
 func mk_guest(wallet: String, o: Dictionary = {}) -> Dictionary:
 	var nat: String = o.nat if o.has("nat") and o.nat != "" else pick_nat()
 	var N: Dictionary = D.NATS[nat]
 	var fem: bool = o.fem if o.has("fem") else randf() < 0.5
-	var first: String = o.first if o.has("first") else U.pick(N.f if fem else N.m)
-	var sn: Array = U.pick(N.s)
-	var sur: String = o.sur if o.has("sur") else (sn[1] if (sn.size() > 1 and fem) else sn[0])
+	var nm: Dictionary = Nations.roll_name(N, fem)
+	var eth: String = o.eth if o.has("eth") else nm.eth
+	var first: String = o.first if o.has("first") else nm.first
+	var sur: String = o.sur if o.has("sur") else nm.sur
 	var age: int = o.age if o.has("age") else U.ri(24, 66)
-	var look := make_look(wallet, fem, age, nat)
+	var look := make_look(wallet, fem, age, nat, "guest", eth)
 	var t := today_u()
 	var issue := t - U.ri(300, 2800) * 86400
-	return {"name": first + " " + sur, "first": first, "sur": sur, "nat": nat, "flag": N.flag, "fem": fem, "wallet": wallet, "look": look, "age": age,
+	return {"name": first + " " + sur, "first": first, "sur": sur, "nat": nat, "eth": eth, "ptype": o.get("ptype", pick_ptype(wallet, nat, age)), "flag": N.flag, "fem": fem, "wallet": wallet, "look": look, "age": age,
 		"pay_pref": U.pick(["card", "card", "card", "cash", "blik"]) if nat == "PL" else U.pick(["card", "card", "card", "cash"]),
 		"id": {"no": ("ABC" if nat == "PL" else (N.code as String).substr(0, 2) + "X") + str(U.ri(100000, 999999)), "dob": t - int(age * 365.25 * 86400) - U.ri(0, 300) * 86400, "issue": issue, "exp": issue + 3650 * 86400, "country": N.cn, "look": look},
 		"card_bad": randf() < (0.12 if wallet == "budget" else 0.05), "alt": false, "nervous": false}
@@ -186,7 +209,7 @@ func new_game(mode: String = "campaign") -> void:
 		var biz := i < 4
 		var w: String = "mid" if biz else U.pick(["mid", "rich", "rich"])
 		var g := mk_guest(w)
-		S.regs.append({"id": i, "first": g.first, "sur": g.sur, "name": g.name, "nat": g.nat, "fem": g.fem, "wallet": w, "biz": biz, "look": g.look, "visits": U.ri(1, 4), "until": 0,
+		S.regs.append({"id": i, "first": g.first, "sur": g.sur, "name": g.name, "nat": g.nat, "eth": g.get("eth", ""), "fem": g.fem, "wallet": w, "biz": biz, "look": g.look, "visits": U.ri(1, 4), "until": 0,
 			"type": U.pick(["STD", "STD", "SUP"]) if biz else U.pick(["SUP", "PRM", "PRM", "APT"]), "nights": U.pick([1, 2, 2, 3]), "tier": U.pick([-1, 0, 1, 2]) if biz else U.pick([-1, -1, 0, 1]), "mem": "IHG %d" % U.ri(10000000, 99999999)})
 	# goście w hotelu na starcie (część wyjeżdża już dziś rano)
 	for r in S.rooms:
@@ -258,22 +281,25 @@ func add_booking(d: int, t: String, nights: int, o: Dictionary = {}) -> Dictiona
 	var biz: bool = randf() < D.BIZ[wd] and t in ["QUE", "STD", "SUP", "PRM"]
 	if biz and wallet != "mid" and randf() < 0.8: wallet = "mid"
 	if not biz and wd >= 3 and wallet == "budget" and randf() < 0.35: wallet = "mid"
-	var nat := pick_nat()
+	var nat := pick_nat(d, biz)
 	var fem := randf() < 0.5
 	var N: Dictionary = D.NATS[nat]
-	var first: String = U.pick(N.f if fem else N.m)
-	var sn: Array = U.pick(N.s)
-	var sur: String = sn[1] if (sn.size() > 1 and fem) else sn[0]
+	var nm: Dictionary = Nations.roll_name(N, fem)
+	var first: String = nm.first
+	var sur: String = nm.sur
+	var eth: String = nm.eth
 	var channel: String = U.pick(["Booking.com", "Expedia", "Direct", "Firma", "Booking.com"])
 	var jet2: bool = not biz and t in ["QUE", "STD", "SUP"] and randf() < D.JET2[wd]
 	if jet2:
 		nat = "GB"
 		wallet = U.pick(["budget", "mid", "mid"])
 		N = D.NATS["GB"]
-		first = U.pick(N.f if fem else N.m)
-		sur = U.pick(N.s)[0]
+		nm = Nations.roll_name(N, fem)
+		first = nm.first
+		sur = nm.sur
+		eth = nm.eth
 		channel = "Jet2Holiday"
-	var res := {"id": S.rid, "code": "IK%d" % U.ri(10000, 99999), "first": first, "sur": sur, "name": first + " " + sur, "nat": nat, "fem": fem, "wallet": wallet, "type": t, "nights": nights, "arr": d,
+	var res := {"id": S.rid, "code": "IK%d" % U.ri(10000, 99999), "first": first, "sur": sur, "name": first + " " + sur, "nat": nat, "eth": eth, "fem": fem, "wallet": wallet, "type": t, "nights": nights, "arr": d,
 		"rate": U.r10(D.TYPES[t].base * day_mul(d) * U.rnd(0.82, 0.98)), "channel": channel, "pay": "invoice" if channel == "Firma" else U.pick(["prepaid", "hotel", "hotel", "vcc"]),
 		"arr_t": U.ri(540, 870) if randf() < 0.14 else U.ri(900, 1380), "tier": -1, "tier_shown": true, "status": "booked", "lux": randf() < 0.28, "noshow": false, "corp": false, "over": false, "biz": biz, "regular": -1, "nonref": randf() < 0.35}
 	if randf() < 0.05 and not biz and not jet2:
@@ -318,7 +344,7 @@ func fill_book(d: int) -> void:
 			if not av.is_empty():
 				var rg: Dictionary = U.pick(av)
 				if can_add(d, rg.type, rg.nights, 0):
-					var rr2 := add_booking(d, rg.type, rg.nights, {"regular": rg.id, "first": rg.first, "sur": rg.sur, "name": rg.name, "nat": rg.nat, "fem": rg.fem, "wallet": rg.wallet, "biz": rg.biz,
+					var rr2 := add_booking(d, rg.type, rg.nights, {"regular": rg.id, "first": rg.first, "sur": rg.sur, "name": rg.name, "nat": rg.nat, "eth": rg.get("eth", ""), "fem": rg.fem, "wallet": rg.wallet, "biz": rg.biz,
 						"tier": rg.tier, "tier_shown": true, "mem": rg.mem, "visits": rg.visits})
 					rr2.rate = U.r10(D.TYPES[rg.type].base * day_mul(d) * (0.85 if rg.biz else 0.95))
 					rg.until = d + rg.nights + 3
@@ -331,8 +357,13 @@ func fill_book(d: int) -> void:
 				var gg := add_booking(d, t, nights, {"corp": true, "channel": "Firma", "pay": "invoice", "nat": "IN", "wallet": "mid", "tier": -1, "tier_shown": false})
 				gg.rate = U.r10(D.TYPES[t].base * day_mul(d) * 0.75)
 				var Ni: Dictionary = D.NATS["IN"]
-				gg.first = U.pick(Ni.m if randf() < 0.6 else Ni.f)
-				gg.sur = U.pick(Ni.s)[0]
+				var gfem: bool = randf() < 0.4
+				var gnm: Dictionary = Nations.roll_name(Ni, gfem)
+				gg.nat = "IN"
+				gg.fem = gfem
+				gg.first = gnm.first
+				gg.sur = gnm.sur
+				gg.eth = gnm.eth
 				gg.name = gg.first + " " + gg.sur
 			continue
 		while nights > 1 and not can_add(d, t, nights, 0): nights -= 1
@@ -435,7 +466,7 @@ func bump_res(res: Dictionary, comp: int, forced: bool, sug, pcost: int = 250, h
 	if bw > res.rate: j = clampf((bw - res.rate) / 40.0, 0.0, 4.0)
 	if sug != null and res != sug and res.rate > sug.rate: j -= clampf((res.rate - sug.rate) / 60.0, 0.0, 2.0)
 	if tier >= 1:
-		S.rel.boz = clampi(S.rel.boz - 1, -5, 5)
+		S.rel.boz = clampi(S.rel.boz - 1, -10, 10)
 		S.boz.alert = mini(S.boz.alert + (2 if (forced and tier >= 2) else 1), 5)
 	j = float(int(round(j)))
 	S.jol = clampf(S.jol + j, -20.0, 100.0)
@@ -457,6 +488,7 @@ func start_day() -> void:
 	S.phase = "am"
 	S.hsk = [480, 495]
 	S.piotr_active = false
+	Crew.new_day()
 	S["pio_deep"] = maxi(0, int(S.get("pio_deep", 0)) - 1)
 	S["wio_ask"] = maxi(0, int(S.get("wio_ask", 0)) - 2)   # irytacja Piotrem słabnie z dnia na dzień
 	S.log = []
@@ -713,7 +745,7 @@ func reg_update(o: Dictionary, rtype: String) -> void:
 	elif o.sat >= 8.5 and S.regs.size() < 12 and randf() < (0.4 if o.biz else 0.2):
 		var g: Dictionary = o.g
 		S.rid += 1
-		S.regs.append({"id": 1000 + S.rid, "first": g.first, "sur": g.sur, "name": g.name, "nat": g.nat, "fem": g.fem, "wallet": g.wallet, "biz": o.biz, "look": g.look, "visits": 1, "until": S.day + 2,
+		S.regs.append({"id": 1000 + S.rid, "first": g.first, "sur": g.sur, "name": g.name, "nat": g.nat, "eth": g.get("eth", ""), "fem": g.fem, "wallet": g.wallet, "biz": o.biz, "look": g.look, "visits": 1, "until": S.day + 2,
 			"type": rtype, "nights": clampi(o.nights, 1, 3), "tier": o.tier, "mem": "IHG %d" % U.ri(10000000, 99999999)})
 		S.log.append("%s zapisał(a) się u Ciebie w pamięci jako przyszły stały gość." % o.name)
 
@@ -759,7 +791,7 @@ func depart_room(r: Dictionary, review_it: bool = true) -> void:
 	mark_dirty(r, at, o.long or mess, o.get("piotr_clean", false))
 	if stag:
 		S.today.extra -= 150
-		S.rel.wio = clampi(S.rel.wio - 1, -5, 5)
+		S.rel.wio = clampi(S.rel.wio - 1, -10, 10)
 		S["pio_news"] = int(S.get("pio_news", 0)) + 1
 		S.log.append("Pokój %s po wieczorze kawalerskim: wymioty w łazience i na wykładzinie. Sprzątanie trwa dwa razy dłużej (−150 zł). %s jest wściekła, a Piotr już zaciera ręce." % [r.id, nm("wio")])
 		toast("%s: „Pokój %s?! Zarzygany! Moje dziewczyny nie będą tego sprzątać do jutra!”" % [nm("wio"), r.id])
@@ -842,11 +874,9 @@ func next_guest() -> void:
 	if S.lobby_dirty:
 		E.sat -= 0.8
 		E.tags.append("dirty")
-	if it.kind in ["checkin", "walkin", "checkout"] and S.today.piotr_n < 2 and (S.piotr_pending or randf() < 0.14):
+	if it.kind in ["checkin", "walkin", "checkout"] and S.today.piotr_n < 2 and (S.piotr_pending or randf() < (0.22 if S.clock >= 1230 else 0.14)):
 		S.piotr_pending = false
-		S.piotr_active = true
-		S.piotr_story = U.pick(D.PIOTR_STORIES)
-		S.today.piotr_n += 1
+		Crew.piotr_start()
 	if S.injury > 0: E.decay *= 1.25
 	E.decay *= Act2.decay_mul()
 	if it.kind in ["checkin", "walkin", "checkout"] and not S.piotr_active and S.visitor == null and S.today.visitors < 2 and randf() < (0.27 if S.act == 2 else 0.17):
@@ -998,6 +1028,7 @@ func end(e: Dictionary, o: Dictionary) -> void:
 	if jol < 0: jol *= boz_factor() * (1.3 if S.raised else 1.0)
 	jol = float(int(round(jol)))
 	S.jol = clampf(S.jol + jol, -20.0, 100.0)
+	if not o.get("no_review", false): Crew.after_enc(sat, jol, o.get("err", false))
 	if o.get("err", false) or jol <= -4: S.boz.alert = mini(S.boz.alert + 2, 5)
 	elif S.boz.alert > 0: S.boz.alert -= 1
 	var rv = null
@@ -1017,7 +1048,7 @@ func end(e: Dictionary, o: Dictionary) -> void:
 				break
 		S.queue.insert(pos, nt)
 	if o.has("rel"):
-		for k in o.rel: S.rel[k] = clampi(S.rel[k] + int(o.rel[k]), -5, 5)
+		for k in o.rel: S.rel[k] = clampi(S.rel[k] + int(o.rel[k]), -10, 10)
 	if jol >= 3: toast(U.pick(D.JOLQ.pos))
 	elif jol <= -3: toast("%s: „Za TO dostaje Pan podwyżkę, panie %s?”" % [nm("jol_short"), nm("me_voc")] if S.raised else U.pick(D.JOLQ.neg))
 	var lines: Array = []
@@ -1072,7 +1103,7 @@ func close_day(force: bool = false) -> void:
 		var sat: float = 3.0 if b.forced else (4.2 + b.comp / 150.0)
 		if res.tier >= 2: sat -= 1.5
 		elif res.tier >= 1: sat -= 0.8
-		var g := mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur})
+		var g := mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur, "eth": res.get("eth", "")})
 		var rv := review({"g": g}, sat, ["upgrade"])
 		lines.append({"t": "Opinia od przeniesionego gościa (%s): %d/10." % [res.name, rv.score], "cls": "neg" if rv.score <= 5 else ""})
 	S.bumped = S.bumped.filter(func(b): return not b.get("done", false))

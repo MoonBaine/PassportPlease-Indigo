@@ -7,9 +7,15 @@ const EYES := ["4a2c15", "3b7bd6", "3f9a5a", "7a8a96", "a1752b"]   # brąz, nieb
 const HAIRS := ["1c1410", "3b2416", "6b4423", "dcc47e", "b8501f", "9a9a9a", "e6e6e6", "8b3fd0", "ee5fa7", "1fb5b0"]
 const SKINS := ["f7dcc4", "f4d3b5", "e6b48c", "cf9569", "a8714a", "7b4b2e"]
 const SKIN_BY_NAT := {
-	"IN": [2, 3, 3, 4, 4, 5], "ES": [1, 2, 2, 3], "IT": [1, 2, 2, 3], "FR": [0, 1, 1, 2, 3, 4], "UA": [0, 1, 1, 2],
-	"PL": [0, 1, 1, 1, 2], "DE": [0, 1, 1, 2], "GB": [0, 1, 1, 2, 3, 4], "US": [0, 1, 2, 3, 4, 5],
+	"IN": [2, 3, 3, 4, 4, 5], "ES": [1, 2, 2, 3], "IT": [1, 2, 2, 3], "FR": [0, 1, 1, 2], "UA": [0, 1, 1, 2],
+	"PL": [0, 1, 1, 1, 2], "DE": [0, 1, 1, 2], "GB": [0, 1, 1, 2], "US": [0, 1, 1, 2],
+	"NL": [0, 1, 1], "SE": [0, 0, 1], "NO": [0, 0, 1], "DK": [0, 0, 1], "CZ": [0, 1, 1], "HU": [0, 1, 1, 2],
+	"PT": [1, 2, 2, 3], "IE": [0, 0, 1], "AT": [0, 1, 1], "GR": [1, 2, 2, 3], "TR": [1, 2, 2, 3], "IL": [1, 2, 2, 3],
+	"JP": [0, 1, 1, 2], "KR": [0, 1, 1], "CN": [0, 1, 1, 2], "BR": [1, 2, 3, 3, 4, 5], "CA": [0, 1, 1, 2], "NG": [4, 5, 5, 5],
+	"ZA": [0, 1, 3, 4, 5, 5], "MX": [2, 2, 3, 3, 4], "AU": [0, 1, 1, 2],
 }
+# narodowości, w których włosy są prawie zawsze ciemne
+const DARK_HAIR := ["IN", "JP", "KR", "CN", "NG", "TR", "IL", "MX", "BR"]
 
 # fryzury: 0 krótkie, 1 długie, 2 łysy, 3 czub, 5 miska, 6 loki, 7 do ramion, 8 bardzo krótkie, 9 siwe boki (starszy pan),
 # 10 irokez, 11 afro, 12 koczek, 13 kucyk, 14 boby, 15 dwa kucyki, 16 przedziałek, 17 sterczące, 18 zaczesane do tyłu, 19 mullet, 20 dready
@@ -72,17 +78,20 @@ static func _wchoice(a: Array, w: Array) -> int:
 	return a[a.size() - 1]
 
 # role: "guest" | "street" | "biz"
-static func make(wallet: String, fem: bool, age: int = 40, nat: String = "PL", role: String = "guest") -> Dictionary:
+static func make(wallet: String, fem: bool, age: int = 40, nat: String = "PL", role: String = "guest", eth: String = "") -> Dictionary:
 	var L := {"wallet": wallet, "fem": fem}
 	# skóra wg narodowości
-	var sk_i: int = _pick(SKIN_BY_NAT.get(nat, [0, 1, 2]))
+	var sk_i: int = _pick(Nations.ETH_SKIN[eth]) if Nations.ETH_SKIN.has(eth) else _pick(SKIN_BY_NAT.get(nat, [0, 1, 2]))
+	if nat == "IN": sk_i = _pick(SKIN_BY_NAT["IN"])
 	L.skin = Color(SKINS[sk_i])
+	var dark: bool = eth in ["a", "s", "e"] or nat in DARK_HAIR
 	L.eye = Color(_pick(EYES))
-	if sk_i >= 4 and randf() < 0.8: L.eye = Color(EYES[0])
+	if (sk_i >= 4 or dark) and randf() < 0.9: L.eye = Color(EYES[0])
 	# --- fryzura ---
 	var st: int = _pick(STYLES_F if fem else STYLES_M)
 	if age >= 60 and (fem or randf() < 0.5): st = 9 if not fem else _pick([7, 14, 8, 12])
 	if age >= 60 and not fem and randf() < 0.3: st = 2
+	if (eth == "a" or nat == "NG" or (nat in ["ZA", "BR"] and sk_i >= 4)) and randf() < 0.45: st = _pick([11, 20, 6, 8, 2] if not fem else [11, 20, 6, 12, 14, 7, 13])
 	if age >= 45 and not fem and randf() < 0.25: st = 2
 	if age >= 30 and st == 15: st = 13
 	if wallet == "rich" and st in [10, 20, 3] and randf() < 0.75: st = _pick([16, 18, 14] if fem else [16, 18, 0])
@@ -90,8 +99,11 @@ static func make(wallet: String, fem: bool, age: int = 40, nat: String = "PL", r
 	L.style = st
 	# --- kolor włosów ---
 	var hi: int = _wchoice([0, 1, 2, 3, 4, 5, 6], [18, 24, 22, 14, 8, 6, 2])
+	if dark: hi = _wchoice([0, 1, 2], [70, 24, 6])
+	elif nat in ["SE", "NO", "DK", "IE"] and randf() < 0.4: hi = _pick([3, 3, 4, 2])
 	if age >= 60: hi = _pick([5, 5, 6, 6, 5, 1]) if randf() < 0.85 else hi
 	elif age >= 45 and randf() < 0.28: hi = 5
+	if dark and age >= 50 and age < 60 and randf() < 0.3: hi = 5
 	var crazy := 0.0
 	if age < 36: crazy = 0.10
 	if wallet == "budget" and age < 36: crazy = 0.18
@@ -148,7 +160,7 @@ static func make(wallet: String, fem: bool, age: int = 40, nat: String = "PL", r
 		L.hatc = Color(_pick(["15151a", "1f2a5c", "b3262e", "4e5a3a", "6b7280", "e08a2e", "3b82f6"] if L.hat != 3 else ["2a2a32", "5a3e2b", "8a8f98"]))
 	# --- drobiazgi ---
 	L.earring = fem and randf() < 0.35 or ((not fem) and randf() < 0.06)
-	L.freckles = randf() < 0.08 and sk_i <= 2
+	L.freckles = randf() < 0.08 and sk_i <= 2 and not dark
 	L.old = age >= 60
 	L.heavy = randf() < (0.12 if not fem else 0.09)
 	L.round = L.heavy and randf() < 0.5

@@ -33,9 +33,8 @@ var jol_face: FaceView
 var modal_layer: Control
 var modal_box: VBoxContainer
 var modal_scroll: ScrollContainer
-var toast_panel: PanelContainer
-var toast_lbl: Label
-var toast_tw: Tween
+var toast_box: VBoxContainer
+var toast_hist: Array = []
 var pause_lbl: Label
 var last_mood := ""
 var jol_look: Dictionary = Chars.staff_look("jol")
@@ -255,6 +254,7 @@ func build_top() -> Control:
 	bar.add_child(jv)
 	jol_face = FaceView.new(jol_look, 2.5)
 	bar.add_child(jol_face)
+	bar.add_child(btn("Powiadomienia", func(): show_toast_log()))
 	bar.add_child(btn("Pauza", func(): toggle_pause()))
 	bar.add_child(btn("Zamknij dobę", func(): G.close_day(), "gold"))
 	return p
@@ -381,19 +381,11 @@ func build_overlays() -> void:
 	sc.add_child(modal_box)
 	mp.add_child(sc)
 	cc.add_child(mp)
-	toast_panel = pc(sb(Color("0c1f19"), GOLD, 2, 10))
-	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	toast_panel.offset_left = -440
-	toast_panel.offset_top = -90
-	toast_panel.offset_right = -16
-	toast_panel.offset_bottom = -16
-	toast_panel.modulate.a = 0.0
-	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_lbl = lbl("", 14, TXT, true)
-	toast_panel.add_child(toast_lbl)
-	add_child(toast_panel)
+	toast_box = VBoxContainer.new()
+	toast_box.alignment = BoxContainer.ALIGNMENT_END
+	toast_box.add_theme_constant_override("separation", 6)
+	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(toast_box)
 	pause_lbl = lbl("PAUZA", 48, GOLD)
 	pause_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	pause_lbl.hide()
@@ -462,8 +454,8 @@ func update_speech() -> void:
 	l_hint.text = E.hint
 	if S.visitor != null:
 		l_banner.text = Chars.visitor_text() + "  [zostało %d s]" % int(ceil(S.visitor.t))
-	elif S.piotr_active and not S.has("piotr_story"): S.piotr_story = U.pick(D.PIOTR_STORIES)
-	if S.visitor == null: l_banner.text = ("%s stanął przy ladzie i opowiada: „%s” Nie możesz obsługiwać gościa, dopóki go nie spławisz (gość traci cierpliwość 2× szybciej)." % [G.nm("pio"), S.piotr_story]) if S.piotr_active else ""
+	elif S.piotr_active and not S.has("piotr_story"): Crew.piotr_start()
+	if S.visitor == null: l_banner.text = Crew.piotr_banner() if S.piotr_active else ""
 	l_say.text = E.say
 	pbar.value = clampf(E.pat, 0, 100)
 
@@ -720,13 +712,47 @@ func toggle_pause() -> void:
 	update_actions()   # na pauzie nie da się obsługiwać gości
 
 # ---------------------------------------------------------------- toast i modal
+# powiadomienia: na środku lewej kolumny, nad panelem rozmowy; kolorowa ramka wg nadawcy, czas zależy od długości
+func toast_color(t: String) -> Color:
+	if t.begins_with(G.nm("jol_short")): return GOLD
+	if t.begins_with(G.nm("wio")): return Color("e08a2e")
+	if t.begins_with(G.nm("pio")): return Color("3fd09a")
+	if t.begins_with(G.nm("tad")): return Color("6aa6e8")
+	if t.begins_with(G.nm("boz")): return Color("e56fa8")
+	if t.begins_with(G.nm("fil")): return Color("b58cf0")
+	return Color("8fa89c")
+
+func place_toasts() -> void:
+	if toast_box == null or scene == null: return
+	var r := scene.get_global_rect()
+	var w := minf(620.0, r.size.x - 40.0)
+	toast_box.size = Vector2(w, 260)
+	toast_box.position = Vector2(r.position.x + (r.size.x - w) / 2.0, r.end.y - 260.0 - 10.0)
+
 func show_toast(t: String) -> void:
-	toast_lbl.text = t
-	if toast_tw: toast_tw.kill()
-	toast_tw = create_tween()
-	toast_tw.tween_property(toast_panel, "modulate:a", 1.0, 0.2)
-	toast_tw.tween_interval(4.5)
-	toast_tw.tween_property(toast_panel, "modulate:a", 0.0, 0.5)
+	toast_hist.append("D%d %s  %s" % [int(G.S.get("day", 1)), U.hhmm(int(G.S.get("clock", 0))), t])
+	if toast_hist.size() > 40: toast_hist.pop_front()
+	place_toasts()
+	var col := toast_color(t)
+	var p := pc(sb(Color("0c1f19"), col, 3, 12))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := lbl(t, 17, TXT, true)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	p.modulate.a = 0.0
+	toast_box.add_child(p)
+	while toast_box.get_child_count() > 3: toast_box.get_child(0).queue_free()
+	var secs := clampf(3.5 + t.length() * 0.055, 6.0, 12.0)
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(secs)
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
+
+func show_toast_log() -> void:
+	var txt := "\n\n".join(toast_hist.slice(maxi(0, toast_hist.size() - 15)))
+	if txt == "": txt = "Na razie nic się nie wydarzyło."
+	G.modal({"title": "Ostatnie powiadomienia", "text": txt, "buttons": [{"label": "Zamknij", "cb": func(): pass, "cls": "gold"}]})
 
 func intro() -> void:
 	G.modal({"title": "PASSPORT, PLEASE!", "text": "RECEPCJA · %s\n\nJesteś recepcjonistą w wigilijnym tygodniu Krakowa. Sprawdzaj dokumenty, łap oszustów, pobieraj płatności, negocjuj ceny i sprzedawaj pokoje.\nJolanta zmienia ceny w ciągu dnia i chce 100%% obłożenia po jak najlepszej cenie. Wiola sprząta (i narzeka), Tadek naprawia (albo „przecież działa”), Piotr gada, Bożena ma humory, a prezes Filip przysyła gości, którym nie wolno odmówić. Każda decyzja zostawia opinię i zmienia relacje.\n\nSpacja = pauza. Gra fanowska, postacie fikcyjne, grafika to makiety (pikselowe prostokąty) do podmiany na docelowe sprite’y." % G.nm("hotel").to_upper(),

@@ -154,7 +154,7 @@ static func run_payoffs() -> void:
 			"invest":
 				s.invest += 1
 				s.jol = clampf(s.jol + 6.0, -20, 100)
-				s.rel.fil = clampi(s.rel.fil + 2, -5, 5)
+				s.rel.fil = clampi(s.rel.fil + 2, -10, 10)
 				s.fault_debt = 0
 				s.pay_lines.append("Wiktor Lis (ten dziwny gość w płaszczu) to inwestor. Rozmawiał z %s: będą pieniądze na remont lobby i instalacji. Mniej usterek, +6 pkt u Jolanty, +2 u prezesa." % G.nm("fil"))
 			"group": group("Karolina Brzoza (organizatorka)", "STD", 5, 3, 1.0, "rich")
