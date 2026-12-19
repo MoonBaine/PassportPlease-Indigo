@@ -363,9 +363,16 @@ static func menu(e: Dictionary) -> Array:
 			e.greeted = true
 			G.say("„Pamięta Pan! Miło, że ktoś tu jeszcze pamięta gości.” (stały gość doceniony)")})
 	if e.get("asked_tier", false) and e.tier < 0 and e.kind in ["checkin", "walkin"] and not e.get("joined", false):
-		m.append({"label": "Zaproponuj zapis do IHG One Rewards (%s to lubi)%s" % [G.nm("boz"), st(e.get("signup_tried", false), e.get("joined", false))], "cls": "", "dis": e.get("signup_tried", false), "cb": func(): signup(e, false)})
-		if e.get("signup_tried", false) and not e.get("signup_up", false) and not G.free_rooms(next_type(e.type)).is_empty() and next_type(e.type) != "":
-			m.append({"label": "Zaproponuj upgrade gratis w zamian za zapis", "cls": "", "cb": func(): signup(e, true)})
+		m.append({"label": "Zaproponuj zapis do IHG One Rewards (%s to lubi)%s" % [G.nm("boz"), st(e.get("signup_tried", false), e.get("joined", false))], "cls": "", "dis": e.get("signup_tried", false), "cb": func(): signup(e, "plain")})
+		# zachęty zależą od sytuacji: upgrade, wcześniejszy pokój albo późne wymeldowanie
+		var tries: int = int(e.get("signup_n", 0))
+		if tries < 2:
+			if not e.get("signup_up", false) and next_type(e.type) != "" and not G.free_rooms(next_type(e.type)).is_empty() and not e.get("upsold", false):
+				m.append({"label": "Zapis do klubu z upgrade'em gratis (dla Jolanty bez znaczenia)", "cls": "", "cb": func(): signup(e, "up")})
+			if e.get("early", false) and e.get("room") == null and not e.get("early_fee", false):
+				m.append({"label": "Zapis do klubu z wczesnym check-inem", "cls": "", "cb": func(): signup(e, "early")})
+			if e.kind == "checkin" and e.get("res") != null and not e.res.get("corp", false) and not e.get("late_deal", false):
+				m.append({"label": "Zapis do klubu z późnym wymeldowaniem (do 14:00)", "cls": "", "cb": func(): signup(e, "late")})
 	if e.get("tier", -1) >= 0 and e.get("tier_known", false):
 		if true:
 			m.append({"label": "Rozpoznaj status IHG (%s) i podziękuj%s" % [D.TIERS[e.tier], " ✓" if e.get("recog", false) else ""], "cls": "", "dis": e.get("recog", false), "cb": func():
@@ -381,8 +388,6 @@ static func menu(e: Dictionary) -> Array:
 				e.amen_cost = a[1]
 				G.say("„Jako %s mogę wybrać powitalny upominek? Poproszę: %s.” (pokrywa program IHG, nie obciąża wyniku)" % [D.TIERS[e.tier], a[0]])})
 	if e.get("early", false) and e.get("room") == null:
-		if e.get("asked_tier", false) and e.tier < 0 and not e.get("signup_tried", false) and not e.get("joined", false):
-			m.append({"label": "Zaproponuj wczesny check-in w zamian za zapis do klubu IHG", "cls": "", "cb": func(): signup(e, false, true)})
 		if true:
 			m.append({"label": "Wczesny check-in za dopłatą 100 zł%s" % st(e.get("early_fee_asked", false), e.get("early_fee", false)), "cls": "", "dis": e.get("early_fee_asked", false) and e.get("early_deal", "") != "signup", "cb": func():
 				if e.get("early_deal", "") == "signup":
@@ -419,7 +424,8 @@ static func menu(e: Dictionary) -> Array:
 		m.append({"label": "Zaproponuj wycieczkę lub transfer (prowizja dla Ciebie)%s" % st(e.get("asked_tour", false), e.get("tour_yes", false)), "cls": "", "dis": e.get("asked_tour", false), "cb": func(): offer_tour(e)})
 	m.append({"label": ("Pokój: %s (zmień)" % e.room.id) if e.get("room") != null else "Wybierz pokój", "cls": "", "cb": func(): pick_room(e)})
 	m.append({"label": "Zaproponuj pokój wyższej kategorii%s" % st(e.get("asked_up", false), e.get("upsold", false)), "cls": "", "dis": e.get("asked_up", false), "cb": func(): upsell_room(e)})
-	m.append({"label": "Zaproponuj śniadania%s" % st(e.get("asked_bf", false), int(e.get("breakfast", 0)) > 0), "cls": "", "dis": e.get("asked_bf", false), "cb": func(): upsell_bf(e)})
+	if not (e.get("res") != null and e.res.get("board", "RO") == "BB"):   # przy BB śniadanie jest w cenie, nie ma czego sprzedawać
+		m.append({"label": "Zaproponuj śniadania%s" % st(e.get("asked_bf", false), int(e.get("breakfast", 0)) > 0), "cls": "", "dis": e.get("asked_bf", false), "cb": func(): upsell_bf(e)})
 	var due := due_amt(e)
 	if due > 0 and not e.get("paid", false):
 		m.append({"label": "Pobierz płatność (%s)" % U.zl(due), "cls": "", "cb": func():
@@ -472,18 +478,23 @@ static func next_type(t: String) -> String:
 	var ti: int = D.TYPES[t].tier + 1
 	return D.ORDER[ti] if ti < D.ORDER.size() else ""
 
-static func signup(e: Dictionary, up: bool, early := false) -> void:
+static func signup(e: Dictionary, kind: String) -> void:
+	var up: bool = kind == "up"
+	var early: bool = kind == "early"
+	var late: bool = kind == "late"
 	e.pat -= 4
 	e.signup_tried = true
-	# bez zachęty gość pyta „co z tego będę miał?”; z wczesnym check-inem lub upgrade'em zgadza się prawie zawsze
+	e.signup_n = int(e.get("signup_n", 0)) + 1
+	# bez zachęty gość pyta „co z tego będę miał?”; z upgrade'em, wczesnym check-inem lub późnym wymeldowaniem zgadza się prawie zawsze
 	var p: float = {"budget": 0.12, "mid": 0.22, "rich": 0.25}[e.g.wallet]
 	if e.get("biz", false): p -= 0.08
 	if up: p = 0.88
 	if early: p = 0.85
+	if late: p = 0.8
 	if up and e.get("upsold", false):   # zapłacił już za wyższy pokój, a Ty „dajesz” upgrade za zapis
 		e.sat -= 1.0
 		e.pat -= 8
-		G.say("„Zaraz, przecież dopłaciłem za lepszy pokój! Teraz mi go pan daje w prezencie za zapis? To po co mi pan zabierał pieniądze?” (zapis odrzucony)")
+		G.say("„Zaraz, przecież dopłaciłem%s za lepszy pokój! Teraz mi go pan daje w prezencie za zapis? To po co mi pan zabierał pieniądze?” (zapis odrzucony)" % ("am" if e.g.fem else ""))
 		return
 	if early and e.get("early_fee", false):
 		e.sat -= 1.0
@@ -505,7 +516,7 @@ static func signup(e: Dictionary, up: bool, early := false) -> void:
 			e.room = null
 			e.signup_up = true
 			e.sat += 1.0
-			G.say("„Dobrze, zapisuję się, skoro dostanę lepszy pokój!” (nowy członek Club, %s kiwa głową z aprobatą, jeszcze o tym nie wie)" % G.nm("boz"))
+			G.say("„Dobrze, zapisuję się, skoro dostanę lepszy pokój!” (nowy członek Club, %s kiwa głową z aprobatą; upgrade za zapis nie obciąża Jolanty)" % G.nm("boz"))
 		elif early:
 			e.early_fee = false
 			e.early_fee_asked = true
@@ -515,12 +526,16 @@ static func signup(e: Dictionary, up: bool, early := false) -> void:
 				G.say("„Wczesny check-in za zapis? Dawaj!” (nowy członek Club; czysty pokój jest, możesz zameldować od razu)")
 			else:
 				G.say("„Zapisuję się, ale pokój musi być gotowy.” (nowy członek Club; zapytaj Wiolę o szybsze sprzątanie)")
+		elif late:
+			e.late_deal = true
+			e.sat += 0.6
+			G.say("„Późne wymeldowanie do 14:00 w zamian za zapis? Jestem za!” (nowy członek Club; pokój zostanie zajęty do 14:00, więc wymaga to dopilnowania sprzątania)")
 		else:
 			G.say("„No dobrze, zapisz mnie. Niech będzie.” (nowy członek Club, %s będzie zadowolona)" % G.nm("boz"))
 	else:
 		e.sat -= 0.2
-		if up or early: G.say("„Nie, dziękuję, nie lubię programów lojalnościowych i maili.”")
-		else: G.say("„A co ja z tego będę miał? Nic konkretnego? To dziękuję. Może gdyby był jakiś upgrade albo wcześniejszy pokój…”")
+		if up or early or late: G.say("„Nie, dziękuję, nie lubię programów lojalnościowych i maili.”")
+		else: G.say("„A co ja z tego będę miał%s? Nic konkretnego? To dziękuję. Może gdyby był jakiś upgrade albo wcześniejszy pokój…”" % ("am" if e.g.fem else ""))
 
 static func call_wiola(e: Dictionary) -> void:
 	e.pat -= 5
@@ -785,7 +800,7 @@ static func check_in(e: Dictionary) -> void:
 	if dt > 0:
 		sat += 1.2 * dt
 		tags.append("upgrade")
-		if tier < 2: G.S.today.freeUp += 1
+		if tier < 2 and not e.get("signup_up", false): G.S.today.freeUp += 1
 		txt.append("Upgrade do %s gratis." % D.TYPES[rm.type].n)
 	if dt < 0:
 		sat -= 1.9 * -dt
@@ -899,7 +914,7 @@ static func check_in(e: Dictionary) -> void:
 		jol += 3
 		txt.append("Gość przeniesiony z innego hotelu do nas: %s zaznacza to w raporcie." % G.nm("jol_short"))
 	var corp: bool = e.get("res") != null and e.res.corp
-	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": maxi(rate * e.nights - int(tr.get("paid", 0)), 0) if unpaid else 0, "trust": not tr.is_empty() and not runner, "runner": runner, "dep": int(tr.get("paid", 0)), "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights, "inv_missed": e.get("res") != null and e.res.get("inv", false) and not e.res.get("inv_note", false) and not e.get("asked_inv", false)})
+	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": maxi(rate * e.nights - int(tr.get("paid", 0)), 0) if unpaid else 0, "trust": not tr.is_empty() and not runner, "runner": runner, "dep": int(tr.get("paid", 0)), "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights, "leave_at": 840 if e.get("late_deal", false) else U.ri(470, 680), "board": e.res.get("board", "RO") if e.get("res") != null else "RO", "pax": e.res.get("pax", 1) if e.get("res") != null else 1, "silent_joiner": e.get("res") != null and e.res.get("pax", 1) == 1 and randf() < 0.2, "inv_missed": e.get("res") != null and e.res.get("inv", false) and not e.res.get("inv_note", false) and not e.get("asked_inv", false)})
 	rm.occ = occ
 	if e.get("res") != null: e.res.status = "arrived"
 	if D.TYPES[rm.type].tier >= 3: G.S.today.premium += 1

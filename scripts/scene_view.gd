@@ -12,6 +12,7 @@ var lobby_dirty := false
 var season := "mid"
 var staff: Dictionary = {}
 var clock := 420
+var amb := false
 
 # Paleta (ograniczona, spójna z resztą gry)
 const C_BRICK := Color("a5522e")
@@ -178,6 +179,16 @@ func _window(w: float, dark: float) -> void:
 	if season == "high":
 		for i in 6:
 			_r(wx + 12 + i * 13, 66 + (i * 17) % 40, 2, 2, Color.WHITE)
+	if amb:   # światła karetki za oknem
+		var ph := int(Time.get_ticks_msec() / 220) % 2
+		var c1 := Color(0.15, 0.4, 1.0, 0.55) if ph == 0 else Color(1.0, 0.15, 0.15, 0.35)
+		var c2 := Color(1.0, 0.15, 0.15, 0.35) if ph == 0 else Color(0.15, 0.4, 1.0, 0.55)
+		_r(wx + 6, 62, 84, 100, c1)
+		_r(wx + 12, 140, 30, 14, Color("e8e8ee"))
+		_r(wx + 12, 136, 30, 3, c1)
+		_r(wx + 44, 144, 14, 10, Color("e8e8ee"))
+		_r(wx + 16, 154, 6, 6, Color.BLACK)
+		_r(wx + 46, 154, 6, 6, Color.BLACK)
 	# ramy okienne
 	_r(wx + 46, 62, 3, 100, C_WOOD_D)
 	_r(wx + 6, 104, 84, 3, C_WOOD_D)

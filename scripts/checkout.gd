@@ -92,10 +92,11 @@ static func build(occ: Dictionary) -> Dictionary:
 	var kind := ""
 	e.disp = -1
 	if variant == "dispute":
-		kind = _pick_kind()
+		var nobf: Array = ["breakfast"] if occ.get("board", "RO") == "BB" else []
+		kind = _pick_kind(nobf)
 		var main: Array = _item(kind)
 		var others: Array = []
-		var used: Array = [kind, "double"]
+		var used: Array = [kind, "double"] + nobf
 		for i in 2:
 			var k2 := _pick_kind(used)
 			used.append(k2)

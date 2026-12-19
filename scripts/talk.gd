@@ -193,3 +193,46 @@ static func nores(g: Dictionary) -> String:
 
 static func chatty(g: Dictionary) -> String:
 	return " „%s”" % render(U.pick(CHATTY_ADD), g)
+
+# ---------------- rodzaj gramatyczny w mowie gościa ----------------
+const GF_SKIP := ["koł", "stoł", "sokoł", "wół", "stół", "pół", "anioł", "Michał", "Paweł"]
+const GF_ADJ := {"umówiony": "umówiona", "zmęczony": "zmęczona", "zadowolony": "zadowolona", "zdenerwowany": "zdenerwowana", "zaskoczony": "zaskoczona", "przekonany": "przekonana", "gotowy": "gotowa", "wściekły": "wściekła", "pewien": "pewna", "zły": "zła", "zobowiązany": "zobowiązana", "rozczarowany": "rozczarowana", "zmarznięty": "zmarznięta", "zameldowany": "zameldowana", "spóźniony": "spóźniona", "głodny": "głodna", "chory": "chora", "pijany": "pijana", "szczęśliwy": "szczęśliwa", "oburzony": "oburzona", "wdzięczny": "wdzięczna", "przyzwyczajony": "przyzwyczajona"}
+static var _gf_re: RegEx = null
+
+static func gfix(text: String, fem: bool) -> String:
+	if not fem: return text
+	if _gf_re == null:
+		_gf_re = RegEx.new()
+		_gf_re.compile("[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]+")
+	var out := ""
+	var last := 0
+	var prev := ""
+	for m in _gf_re.search_all(text):
+		var w: String = m.get_string()
+		var nw := _gf_word(w, prev)
+		prev = w.to_lower()
+		out += text.substr(last, m.get_start() - last) + nw
+		last = m.get_end()
+	return out + text.substr(last)
+
+static func _gf_word(w: String, prev: String = "") -> String:
+	var lw := w.to_lower()
+	if GF_ADJ.has(lw) and prev in ["jestem", "bardzo", "trochę", "nieco", "całkiem", "wyjątkowo", "się", "niezbyt", "jestem", "tak", "dość"]:
+		return _case_like(w, GF_ADJ[lw])
+	if lw.ends_with("łem") and w.length() > 4:
+		var stem := lw.substr(0, lw.length() - 3)
+		for s in GF_SKIP:
+			if stem.ends_with(s.to_lower()): return w
+		if lw.ends_with("wszedłem"): return _case_like(w, lw.substr(0, lw.length() - 8) + "weszłam")
+		if lw.ends_with("zszedłem"): return _case_like(w, lw.substr(0, lw.length() - 8) + "zeszłam")
+		if lw.ends_with("szedłem"): return _case_like(w, lw.substr(0, lw.length() - 7) + "szłam")
+		return _case_like(w, lw.substr(0, lw.length() - 3) + "łam")
+	if lw.ends_with("łbym") and w.length() > 5:
+		return _case_like(w, lw.substr(0, lw.length() - 4) + "łabym")
+	if lw.ends_with("łem") or lw.ends_with("łbym"): return w
+	return w
+
+static func _case_like(src: String, dst: String) -> String:
+	if src.length() > 0 and src[0] == src[0].to_upper() and src[0] != src[0].to_lower():
+		return dst.substr(0, 1).to_upper() + dst.substr(1)
+	return dst

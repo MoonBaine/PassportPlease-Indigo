@@ -20,6 +20,8 @@ Start: przeczytaj `ROADMAP.md` i `scripts/game.gd`.
 - `U.fresh(klucz, tablica, n)` losuje bez powtórzeń z ostatnich n wylosowanych.
 - Nastrój Arka (ukryty, `S.mood` -10..10, `Crew.tier()`) wpływa na to, jakie odpowiedzi pojawiają się w rozmowach z Wiolą i Piotrem (`Crew.wiola`, `Crew.piotr_*`). Relacje `S.rel.*` mają zakres -10..+10.
 - Wymeldowania: `Checkout.build` (spór, faktura zamiast paragonu, zwykłe, zgubione rzeczy, hałas). Zdejmowanie niepewnych pozycji liczy się do `S.today.waived` (budżet dobrej woli, rozliczany w `close_day`).
+- Zdarzenia losowe `Incidents` (`medical` z karetką za oknem przez `S.amb`, `joiner_new`, `joiner_late` dla `occ.silent_joiner`). Rezerwacja ma `board` (RO/BB) i `pax`; przy BB nie ma sprzedaży śniadań.
+- Mowa gości w rodzaju żeńskim poprawia `Talk.gfix` (wyświetlanie w `update_speech`). Zapis doby: `G.save_game()` / `G.load_game()` w `user://save.dat` (w przeglądarce IndexedDB, lokalnie); test `-- --savetest`.
 - Hotele partnerskie (`Hotels`) odpowiadają raz na dobę; po odmowie nie można dzwonić ponownie.
 - Wygląd gości: `Looks.make`, rysowanie w `scripts/pixel.gd` (`Px.person`). Wygląd postaci stałych: `Chars.staff_look`.
 

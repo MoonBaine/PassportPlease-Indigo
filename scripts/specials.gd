@@ -4,7 +4,7 @@ class_name Specials
 static var defs: Dictionary = {}
 static var order: Array = []
 
-const CODED := ["wiola", "breakdown", "repair", "filip", "outsider", "returner_bad", "returner_good", "smallroom", "jol_visit", "h_investor", "h_planner", "h_corpo", "h_dispute", "jet2_noise"]
+const CODED := ["wiola", "breakdown", "repair", "filip", "outsider", "returner_bad", "returner_good", "smallroom", "jol_visit", "h_investor", "h_planner", "h_corpo", "h_dispute", "jet2_noise", "medical", "joiner_new", "joiner_late"]
 
 static func time_for(id: String) -> int:
 	load_defs()
@@ -13,6 +13,9 @@ static func time_for(id: String) -> int:
 		"breakdown": return U.ri(480, 700) if randf() < 0.65 else U.ri(780, 1300)
 		"filip": return U.ri(800, 1300)
 		"outsider": return U.ri(500, 1380)
+		"medical": return U.ri(500, 1300)
+		"joiner_new": return U.ri(560, 1200)
+		"joiner_late": return U.ri(480, 640)
 	if defs.has(id):
 		var d: Dictionary = defs[id]
 		var tl: String = d.get("time", "")

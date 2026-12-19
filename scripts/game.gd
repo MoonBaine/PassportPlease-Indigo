@@ -323,6 +323,9 @@ func add_booking(d: int, t: String, nights: int, o: Dictionary = {}) -> Dictiona
 		res.tier = 0 if q < 0.35 else (1 if q < 0.6 else (2 if q < 0.8 else (3 if q < 0.93 else 4)))
 		res.mem = "IHG %d" % U.ri(10000000, 99999999)
 		res.tier_shown = randf() < 0.7
+	res["board"] = "BB" if randf() < 0.38 else "RO"
+	res["pax"] = 2 if randf() < 0.45 else 1
+	if res.board == "BB": res.rate = res.rate + 40 * res.pax
 	res["inv"] = res.pay != "invoice" and ((biz and randf() < 0.45) or randf() < 0.05)
 	res["inv_note"] = res.inv and randf() < 0.55
 	for k in o: res[k] = o[k]
@@ -582,6 +585,10 @@ func start_day() -> void:
 			q.append({"kind": "special", "id": hid, "t": U.ri(700, 1300)})
 	if S.rooms.any(func(r): return r.occ != null and r.occ.jet2 and r.occ.nightsLeft > 0) and randf() < 0.6:
 		q.append({"kind": "special", "id": "jet2_noise", "t": U.ri(1380, 1500)})
+	if randf() < 0.04: q.append({"kind": "special", "id": "medical", "t": Specials.time_for("medical")})
+	if randf() < 0.09: q.append({"kind": "special", "id": "joiner_new", "t": Specials.time_for("joiner_new")})
+	if S.rooms.any(func(r): return r.occ != null and r.occ.get("silent_joiner", false) and r.occ.nightsLeft > 0) and randf() < 0.75: q.append({"kind": "special", "id": "joiner_late", "t": Specials.time_for("joiner_late")})
+	S.amb = null
 	if randf() < 0.6: q.append({"kind": "special", "id": "jol_visit", "t": U.ri(560, 1300)})
 	if randf() < 0.3 + 0.1 * clampi(S.fault_debt, 0, 3) + (0.1 if S.rel.tad < 0 else 0.0): q.append({"kind": "special", "id": "breakdown", "t": Specials.time_for("breakdown")})
 	if randf() < 0.3: q.append({"kind": "special", "id": "filip", "t": Specials.time_for("filip")})
@@ -620,7 +627,38 @@ func start_day() -> void:
 	S.tad_txt = tad_txt
 	sync_rooms()
 	changed.emit()
+	save_game()
 	brief("am")
+
+const SAVE_PATH := "user://save.dat"
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+# Zapis stanu na początku doby. W wersji webowej user:// trafia do pamięci przeglądarki (IndexedDB), więc zapis zostaje na tym urządzeniu i w tej przeglądarce.
+func save_game() -> void:
+	if S.is_empty() or has_arg("--bot"): return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null: return
+	f.store_var(S, false)
+	f.close()
+
+func load_game() -> bool:
+	if not has_save(): return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null: return false
+	var d = f.get_var(false)
+	f.close()
+	if typeof(d) != TYPE_DICTIONARY or not d.has("day") or not d.has("rooms"): return false
+	S = d
+	E = null
+	sync_rooms()
+	changed.emit()
+	brief("am")
+	return true
+
+func has_arg(a: String) -> bool:
+	return OS.get_cmdline_user_args().has(a)
 
 func brief(kind: String) -> void:
 	var si: int = S.day - 1

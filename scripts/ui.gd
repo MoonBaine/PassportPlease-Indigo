@@ -133,6 +133,13 @@ func _ready() -> void:
 			var tres := {"nights": 1 + i % 5}
 			print("[%s] %s" % [tg.nat, Talk.checkin(tg, tres, i % 7 == 0, i % 10 == 0)])
 		get_tree().quit()
+	elif "--savetest" in OS.get_cmdline_user_args():   # sprawdzenie zapisu i wczytania stanu
+		G.new_game()
+		var before: String = var_to_str(G.S)
+		var ok: bool = G.has_save()
+		var loaded: bool = G.load_game()
+		print("SAVETEST saved=%s loaded=%s same=%s day=%d" % [ok, loaded, var_to_str(G.S) == before, G.S.day])
+		get_tree().quit()
 	elif "--checkout" in OS.get_cmdline_user_args():   # próbka wymeldowań i rozmów z Wiolą/Piotrem w konsoli
 		G.new_game()
 		G.S.clock = 540
@@ -175,6 +182,7 @@ func _ready() -> void:
 		G.S.clock = 960
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--clock="): G.S.clock = int(a.substr(8))
+			if a == "--amb": G.S.amb = {"from": 0, "to": 9999}
 		for i in G.S.queue.size():
 			if G.S.queue[i].kind == "checkin":
 				G.S.qi = i
@@ -448,6 +456,7 @@ func update_scene() -> void:
 	scene.lobby_dirty = S.lobby_dirty
 	scene.season = S.season
 	scene.clock = S.clock
+	scene.amb = S.get("amb") != null and S.clock >= int(S.amb.from) and S.clock <= int(S.amb.to)
 	scene.queue_redraw()
 	last_mood = scene.mood
 
@@ -474,7 +483,7 @@ func update_speech() -> void:
 		l_banner.text = Chars.visitor_text() + "  [zostało %d s]" % int(ceil(S.visitor.t))
 	elif S.piotr_active and not S.has("piotr_story"): Crew.piotr_start()
 	if S.visitor == null: l_banner.text = Crew.piotr_banner() if S.piotr_active else ""
-	l_say.text = E.say
+	l_say.text = Talk.gfix(E.say, E.g.flag != "" and E.g.get("fem", false))
 	pbar.value = clampf(E.pat, 0, 100)
 
 func add_row(parent: Control, k: String, val: String, bad := false) -> void:
@@ -534,6 +543,8 @@ func update_docs() -> void:
 				if r.tier >= 0 and d.get("show_tier", false): rows.append(["IHG One Rewards", "%s · %s" % [D.TIERS[r.tier], r.mem], false])
 				rows.append(["Płatność", pays[r.pay], false])
 				rows.append(["Taryfa", Events.tariff(r), false])
+				rows.append(["Wyżywienie", "BB (ze śniadaniem)" if r.get("board", "RO") == "BB" else "RO (bez śniadania)", false])
+				rows.append(["Liczba osób", str(r.get("pax", 1)), false])
 				rows.append(["Płatnik", "firma" if r.pay == "invoice" else "gość (rezerwacja indywidualna)", false])
 				if r.get("inv_note", false): rows.append(["Uwagi", "Faktura na firmę (dane przy meldunku)", true])
 				docs_box.add_child(paper("POTWIERDZENIE REZERWACJI · " + r.code, rows))
@@ -709,6 +720,7 @@ func update_rel() -> void:
 	if S.lobby_dirty: rel_box.add_child(lbl("Lobby jest brudne! Goście to widzą.", 13, NEG))
 
 func _process(_d: float) -> void:
+	if scene != null and scene.amb: scene.queue_redraw()
 	if not G.S.is_empty() and G.S.visitor != null:
 		l_banner.text = Chars.visitor_text() + "  [zostało %d s]" % int(ceil(maxf(G.S.visitor.t, 0.0)))
 	if G.S.is_empty() or G.E == null or G.E.done: return
@@ -782,8 +794,11 @@ func show_toast_log() -> void:
 	G.modal({"title": "Ostatnie powiadomienia", "text": txt, "buttons": [{"label": "Zamknij", "cb": func(): pass, "cls": "gold"}]})
 
 func intro() -> void:
-	G.modal({"title": "PASSPORT, PLEASE!", "text": "RECEPCJA · %s\n\nJesteś recepcjonistą w wigilijnym tygodniu Krakowa. Sprawdzaj dokumenty, łap oszustów, pobieraj płatności, negocjuj ceny i sprzedawaj pokoje.\nJolanta zmienia ceny w ciągu dnia i chce 100%% obłożenia po jak najlepszej cenie. Wiola sprząta (i narzeka), Tadek naprawia (albo „przecież działa”), Piotr gada, Bożena ma humory, a prezes Filip przysyła gości, którym nie wolno odmówić. Każda decyzja zostawia opinię i zmienia relacje.\n\nSpacja = pauza. Gra fanowska, postacie fikcyjne, grafika to makiety (pikselowe prostokąty) do podmiany na docelowe sprite’y." % G.nm("hotel").to_upper(),
-		"buttons": [{"label": "Rozpocznij zmianę ▶", "cb": func(): G.new_game(), "cls": "gold", "id": "begin"}]})
+	var btns: Array = [{"label": "Rozpocznij zmianę ▶", "cb": func(): G.new_game(), "cls": "gold", "id": "begin"}]
+	if G.has_save():
+		btns.append({"label": "Wczytaj zapis (początek ostatniej doby)", "cb": func(): if not G.load_game(): G.new_game(), "cls": "", "id": "load"})
+	G.modal({"title": "PASSPORT, PLEASE!", "text": "RECEPCJA · %s\n\nJesteś Arek. Na recepcji stoisz od lat i widziałeś już wszystko: gości bez rezerwacji, rezerwacje bez gości, kierowników z nowymi pomysłami co miesiąc. Tym razem miarka się przebrała. Po dziesięciu latach w firmie nie dostałeś podwyżki, premia świąteczna wystarczyła na choinkę bez bombek, a w losowaniu pobytu w hotelu za granicą na wigilii pracowniczej wyciągnięto każdego, tylko nie Ciebie.\n\nPostanowiłeś, że od dziś to Ty trzymasz tę recepcję w garści. Albo coś się zmieni, albo składasz wypowiedzenie.\n\nW tygodniu przedświątecznym Kraków pęka w szwach. Jolanta zmienia ceny w ciągu dnia i chce 100%% obłożenia po jak najlepszej cenie. Wiola sprząta i narzeka, Tadek naprawia albo mówi „przecież działa”, Piotr gada, Bożena ma humory, a prezes Filip przysyła gości, którym nie wolno odmówić. Każda decyzja zostawia opinię i zmienia relacje.\n\nSpacja = pauza. Gra fanowska, postacie fikcyjne, grafika to makiety do podmiany na docelowe sprite’y." % G.nm("hotel").to_upper(),
+		"buttons": btns})
 
 func show_modal(d: Dictionary) -> void:
 	for c in modal_box.get_children(): c.queue_free()
