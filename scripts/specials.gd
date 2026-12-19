@@ -37,6 +37,7 @@ static func ids() -> Array:
 
 static func build(it: Dictionary) -> Dictionary:
 	load_defs()
+	if it.id == "drunk": return build_drunk()
 	if it.id in CODED:
 		return Chars.build(it)
 	return build_json(defs[it.id])
@@ -50,6 +51,7 @@ static func build_json(def: Dictionary) -> Dictionary:
 	if def.get("card_bad", false): g.card_bad = true
 	var e := G.new_enc("special", g)
 	e.title = def.get("title", def.id)
+	e.sid = def.id
 	e.hint = def.get("hint", "")
 	e.say = def.say
 	e.time_label = def.get("time", "")
@@ -128,6 +130,13 @@ static func run_option(e: Dictionary, op: Dictionary) -> void:
 			G.say(op.get("need_msg", "Brak wolnego pokoju."))
 			return
 	var txt: String = oc.txt
+	if oc.has("sell") and defs.has(e.get("sid", "")) and defs[e.sid].get("pick_rooms", false):
+		var sp: Dictionary = oc.sell
+		var rt: int = U.r10(G.rack(sp.get("rate_of", sp.type)) * float(sp.get("rate_mul", 1.0))) + int(sp.get("rate_add", 0))
+		var args := {"txt": txt.replace("{n}", str(int(sp.qty))), "sat": oc.get("sat", 7), "jol": oc.get("jol", 0), "rev": oc.get("rev", 0), "tags": oc.get("tags", []), "no_review": oc.get("no_review", false)}
+		if oc.has("later"): args["later"] = oc.later
+		pick_group(e, sp, rt, args, int(sp.qty), int(sp.qty))
+		return
 	if oc.has("sell"):
 		var s: Dictionary = oc.sell
 		var base: String = s.get("rate_of", s.type)
@@ -148,3 +157,97 @@ static func run_option(e: Dictionary, op: Dictionary) -> void:
 		"no_review": oc.get("no_review", false), "later": oc.get("later", null), "err": oc.get("err", false)} if oc.has("later") else
 		{"txt": txt, "sat": oc.get("sat", 7), "jol": oc.get("jol", 0), "rev": oc.get("rev", 0), "tags": oc.get("tags", []), "always": oc.get("always", false),
 		"no_review": oc.get("no_review", false), "err": oc.get("err", false)})
+
+
+# ---- grupa: gracz sam wybiera pokoje (normalne zameldowanie), pokoje faktycznie się zajmują ----
+static func pick_group(e: Dictionary, sp: Dictionary, rate: int, args: Dictionary, left: int, total: int) -> void:
+	var cur: int = D.TYPES[sp.type].tier
+	var rooms: Array = []
+	var any_ok := false
+	for r in G.S.rooms:
+		var st := "free"
+		var tag := "wybierz"
+		var ok := true
+		if r.occ != null: st = "occ"; tag = "zajęty"; ok = false
+		elif r.ooo: st = "ooo"; tag = "awaria"; ok = false
+		elif r.ready > G.S.clock: st = "dirty"; tag = "brud %s" % U.hhmm(r.ready); ok = false
+		elif D.TYPES[r.type].tier < cur: tag = "niższa kat."; ok = false
+		if ok: any_ok = true
+		rooms.append({"id": r.id, "type": r.type, "st": st, "tag": tag, "ok": ok})
+	if not any_ok:
+		if left == total: G.no_room(e)
+		else:
+			args.txt += " (Zabrakło pokoi: zameldowano %d z %d.)" % [total - left, total]
+			G.end(e, args)
+		return
+	G.modal({"title": "Zameldowanie grupy · pokój %d z %d" % [total - left + 1, total], "text": "Wybierz pokój dla grupy (%s). Czyste pokoje zajmą się naprawdę." % D.TYPES[sp.type].n,
+		"rooms": rooms,
+		"on_room": func(id):
+			for r in G.S.rooms:
+				if r.id == id:
+					var g := G.mk_guest(sp.get("wallet", "mid"))
+					g.name = sp.name
+					g.first = (sp.name as String).get_slice(" ", 0)
+					g.sur = (sp.name as String).get_slice(" ", 1)
+					var o := G.mk_occ(g, int(sp.nights), rate, {"sat": 7.5, "stag": e.get("sid", "") == "stag"})
+					r.occ = o
+					if D.TYPES[r.type].tier >= 3: G.S.today.premium += 1
+					break
+			if left > 1: pick_group(e, sp, rate, args, left - 1, total)
+			else: G.end(e, args),
+		"buttons": []})
+
+static func build_drunk() -> Dictionary:
+	var occs: Array = G.S.rooms.filter(func(r): return r.occ != null and r.occ.nightsLeft > 0 and not r.occ.ghost and not r.occ.corp)
+	var real: bool = not occs.is_empty() and randf() < 0.5
+	var room: Dictionary = {}
+	var g: Dictionary = G.mk_guest("mid")
+	var said_name: String = g.name
+	if real:
+		room = U.pick(occs)
+		g = room.occ.g
+		said_name = room.occ.name
+	elif not occs.is_empty() and randf() < 0.65:
+		said_name = Stay.typo_of(U.pick(occs).occ.name)   # pułapka: nazwisko podobne do prawdziwego
+	var e := G.new_enc("special", g)
+	e.title = "Gość bez klucza"
+	e.hint = "Zapach ginu z dwóch metrów. Uśmiecha się rozbrajająco."
+	e.say = "„Paaanie… nie mam kluuucza… Nazywam się %s… pokój… numer… no taki… z… cztery? Jestem gościem, serio!”" % said_name
+	e.time_label = "03:05"
+	e.flags.no_walkout = true
+	e.issue = {"k": "none", "fraud": false}
+	var actual: String = room.id if real else ""
+	e.docs = func(): return [{"t": "paper", "title": "PRZY LADZIE · NOC", "rows": [["Gość podaje nazwisko", said_name, false], ["Dokument", "brak (został w pokoju)", false], ["Klucz", "brak", false], ["Sprawdź w KSIĄŻCE (Goście w hotelu), czy takie nazwisko jest w systemie", "", false]]}]
+	var bad_for_real := func(d: float):
+		if real and room.occ != null: room.occ.sat = clampf(room.occ.sat + d, 1.0, 10.0)
+	e.menu = func():
+		return [
+			{"label": "Poproś o dokument i kartę z pokoju", "cls": "", "dis": e.flags.get("doc", false), "cb": func():
+				e.flags["doc"] = true
+				e.pat -= 4
+				G.say("„Dokument? W pokoju, przecież mówię… zaraz, w którym? Karty też nie mam.” (nic nie pokazuje)")},
+			{"label": "Zapytaj, na którym piętrze i jaka końcówka numeru pokoju", "cls": "", "dis": e.flags.get("floor", false), "cb": func():
+				e.flags["floor"] = true
+				e.pat -= 4
+				if real: G.say("„Na końcu… chyba %s. Tak, %s!”" % [actual.substr(actual.length() - 1), actual.substr(actual.length() - 1)])
+				else: G.say("„Na końcu… %d? Albo %d. Cztery, może pięć…” (strzela)" % [U.ri(1, 8), U.ri(1, 8)])},
+			{"label": "Wydaj nowy klucz do pokoju gościa o tym nazwisku", "cls": "", "cb": func():
+				if real:
+					G.end(e, {"txt": "Nazwisko było w systemie, klucz wydany. Gość wymamrotał „dziękuję, jak brat” i poszedł spać.", "sat": 7, "jol": 1, "no_review": true})
+				else:
+					G.S.today.incidents += 1
+					G.end(e, {"txt": "To nie był gość! Wszedł do cudzego pokoju na podstawie klucza z recepcji. Policja, awantura, reklamacja.", "sat": 1, "jol": -12, "no_review": true, "err": true})},
+			{"label": "Wezwij ochronę", "cls": "", "cb": func():
+				if real:
+					bad_for_real.call(-3.0)
+					G.end(e, {"txt": "Ochrona wyprowadziła prawdziwego gościa przed hotel, bo nazwisko było w systemie. Rano będzie o tym pamiętał (opinia po wymeldowaniu).", "sat": 3, "jol": -3, "no_review": true, "err": true})
+				else:
+					G.end(e, {"txt": "Ochrona wyprowadziła intruza. Nazwiska nie było w systemie, więc dobra decyzja.", "sat": 7, "jol": 3, "no_review": true})},
+			{"label": "Poproś, żeby wrócił rano z dokumentem", "cls": "", "cb": func():
+				if real:
+					bad_for_real.call(-2.5)
+					G.end(e, {"txt": "Prawdziwy gość został na korytarzu bez klucza. Spał na kanapie w lobby, rano wspomni to w opinii.", "sat": 4, "jol": -1, "no_review": true})
+				else:
+					G.end(e, {"txt": "Mężczyzna ponarzekał i poszedł. Nic się nie stało.", "sat": 6, "jol": 1, "no_review": true})},
+		]
+	return e

@@ -107,7 +107,8 @@
           }
         ]
       }
-    ]
+    ],
+    "pick_rooms": true
   },
   {
     "id": "influencer",

@@ -552,6 +552,10 @@ func start_day() -> void:
 	if S.rel.tad >= 3 and randf() < 0.5:
 		S.fault_debt = maxi(0, S.fault_debt - 1)
 		tad_txt = "%s przeszedł rano po hotelu i „na wszelki wypadek” dokręcił parę rzeczy. Mniej usterek." % nm("tad")
+	if int(S.get("pio_news", 0)) > 0:
+		S.pio_news = 0
+		S.jol = clampf(S.jol - 1.0, -20, 100)
+		rumor_txt += " %s opowiada wszystkim o „rzeźni po kawalerskim”. Jolanta słyszała, ale kasa się zgadza (−1 pkt)." % nm("pio")
 	S.rumor_txt = rumor_txt
 	S.tad_txt = tad_txt
 	sync_rooms()
@@ -724,9 +728,16 @@ func depart_room(r: Dictionary, review_it: bool = true) -> void:
 	r.occ = null
 	reg_update(o, r.type)
 	var at: int = maxi(o.leave_at, 420)
-	var mess: bool = o.jet2 and randf() < 0.4
+	var stag: bool = o.get("stag", false) and randf() < 0.7
+	var mess: bool = (o.jet2 and randf() < 0.4) or stag
 	mark_dirty(r, at, o.long or mess, o.get("piotr_clean", false))
-	if mess:
+	if stag:
+		S.today.extra -= 150
+		S.rel.wio = clampi(S.rel.wio - 1, -5, 5)
+		S["pio_news"] = int(S.get("pio_news", 0)) + 1
+		S.log.append("Pokój %s po wieczorze kawalerskim: wymioty w łazience i na wykładzinie. Sprzątanie trwa dwa razy dłużej (−150 zł). %s jest wściekła, a Piotr już zaciera ręce." % [r.id, nm("wio")])
+		toast("%s: „Pokój %s?! Zarzygany! Moje dziewczyny nie będą tego sprzątać do jutra!”" % [nm("wio"), r.id])
+	elif mess:
 		S.today.extra -= 120
 		S.log.append("Pokój %s po gościach Jet2Holiday wygląda jak po festiwalu (zarzygana łazienka). Sprzątanie trwa dwa razy dłużej, koszt dodatkowego prania: −120 zł." % r.id)
 	S.today.departed += 1

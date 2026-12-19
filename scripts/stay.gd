@@ -332,33 +332,39 @@ static func menu(e: Dictionary) -> Array:
 		m.append({"label": "Odmów (brak pokoju lub ceny) – grzecznie", "cls": "", "cb": func():
 			G.end(e, {"txt": "Gość wyszedł. To normalne: nie każdy walk-in musi kupić. Jolanta nie liczy tego jako Twojej porażki.", "sat": 5, "jol": 0, "no_review": true})})
 		return m
-	if e.kind in ["checkin", "walkin"] and not e.get("asked_tier", false):
-		m.append({"label": "Zapytaj o członkostwo IHG One Rewards", "cls": "", "cb": func():
+	if e.kind in ["checkin", "walkin"]:
+		var tq: String = ""
+		if e.get("asked_tier", false): tq = " – " + ("jest w programie" if e.tier >= 0 else "nie jest w programie")
+		m.append({"label": "Zapytaj o członkostwo IHG One Rewards" + tq, "cls": "", "dis": e.get("asked_tier", false), "cb": func():
 			e.pat -= 3
 			e.asked_tier = true
-			if e.tier >= 0:
+			if e.tier >= 0 and e.get("tier_known", false):
+				# status jest w rezerwacji, a recepcjonista pyta jak o coś nieznanego
+				e.sat -= 0.7
+				e.pat -= 7
+				G.say("„Przecież mam to w rezerwacji, proszę spojrzeć! %s. Czy Pan w ogóle czyta rezerwacje?” (gość zirytowany: zamiast rozpoznać status, pytasz o oczywistość)" % D.TIERS[e.tier])
+			elif e.tier >= 0:
 				e.tier_known = true
 				G.say("„Tak, jestem w programie: %s.” (numer członkowski podany, dopisano do rezerwacji)" % D.TIERS[e.tier])
 			else:
 				G.say("„Nie, nie jestem w programie. Chętnie bym się zapisał, ale… co ja z tego będę miał? Tylko maile z reklamami?”")})
-	if e.has("reg") and not e.get("greeted", false):
-		m.append({"label": "Przywitaj jak stałego gościa (po nazwisku)", "cls": "", "cb": func():
+	if e.has("reg"):
+		m.append({"label": "Przywitaj jak stałego gościa (po nazwisku)" + (" ✓" if e.get("greeted", false) else ""), "cls": "", "dis": e.get("greeted", false), "cb": func():
 			e.pat -= 2
 			e.greeted = true
 			G.say("„Pamięta Pan! Miło, że ktoś tu jeszcze pamięta gości.” (stały gość doceniony)")})
 	if e.get("asked_tier", false) and e.tier < 0 and e.kind in ["checkin", "walkin"] and not e.get("joined", false):
-		if not e.get("signup_tried", false):
-			m.append({"label": "Zaproponuj zapis do IHG One Rewards (%s to lubi)" % G.nm("boz"), "cls": "", "cb": func(): signup(e, false)})
-		elif not e.get("signup_up", false) and not G.free_rooms(next_type(e.type)).is_empty() and next_type(e.type) != "":
+		m.append({"label": "Zaproponuj zapis do IHG One Rewards (%s to lubi)%s" % [G.nm("boz"), st(e.get("signup_tried", false), e.get("joined", false))], "cls": "", "dis": e.get("signup_tried", false), "cb": func(): signup(e, false)})
+		if e.get("signup_tried", false) and not e.get("signup_up", false) and not G.free_rooms(next_type(e.type)).is_empty() and next_type(e.type) != "":
 			m.append({"label": "Zaproponuj upgrade gratis w zamian za zapis", "cls": "", "cb": func(): signup(e, true)})
 	if e.get("tier", -1) >= 0 and e.get("tier_known", false):
-		if not e.get("recog", false):
-			m.append({"label": "Rozpoznaj status IHG (%s) i podziękuj" % D.TIERS[e.tier], "cls": "", "cb": func():
+		if true:
+			m.append({"label": "Rozpoznaj status IHG (%s) i podziękuj%s" % [D.TIERS[e.tier], " ✓" if e.get("recog", false) else ""], "cls": "", "dis": e.get("recog", false), "cb": func():
 				e.pat -= 3
 				e.recog = true
 				G.say("„Och, miło, że to zauważono. Cenię to.” (status %s doceniony)" % D.TIERS[e.tier] if e.tier >= 1 else "„Dziękuję, bardzo miło.”")})
-		if e.tier >= 3 and not e.has("amen"):
-			m.append({"label": "Zapytaj o welcome amenity", "cls": "", "cb": func():
+		if e.tier >= 3:
+			m.append({"label": "Zapytaj o welcome amenity%s" % (" – " + str(e.amen) if e.has("amen") else ""), "cls": "", "dis": e.has("amen"), "cb": func():
 				e.pat -= 3
 				var l: Array = D.AMEN + D.AMEN_D if e.tier >= 4 else D.AMEN
 				var a: Array = U.pick(l)
@@ -368,8 +374,8 @@ static func menu(e: Dictionary) -> Array:
 	if e.get("early", false) and e.get("room") == null:
 		if e.get("asked_tier", false) and e.tier < 0 and not e.get("signup_tried", false) and not e.get("joined", false):
 			m.append({"label": "Zaproponuj wczesny check-in w zamian za zapis do klubu IHG", "cls": "", "cb": func(): signup(e, false, true)})
-		if not e.get("early_fee_asked", false) or e.get("early_deal", "") == "signup":
-			m.append({"label": "Wczesny check-in za dopłatą 100 zł", "cls": "", "cb": func():
+		if true:
+			m.append({"label": "Wczesny check-in za dopłatą 100 zł%s" % st(e.get("early_fee_asked", false), e.get("early_fee", false)), "cls": "", "dis": e.get("early_fee_asked", false) and e.get("early_deal", "") != "signup", "cb": func():
 				if e.get("early_deal", "") == "signup":
 					e.early_fee_asked = true
 					e.pat -= 12
@@ -400,16 +406,27 @@ static func menu(e: Dictionary) -> Array:
 				G.say("„Dobrze, pójdę, ale jestem zdumiony. Wrócę o 15:00 i proszę, żeby pokój był gotowy.” (gość ma żal, wraca z pretensją)")
 			e.res.stored = true
 			G.end(e, {"txt": "Bagaż trafił do przechowalni, gość pójdzie na kawę i wróci o 15:00. Pokój będzie czekał.", "sat": 6.5, "jol": 0, "no_review": true, "requeue": e.res})})
-	if e.kind in ["checkin", "walkin"] and not e.get("asked_tour", false):
-		m.append({"label": "Zaproponuj wycieczkę lub transfer (prowizja dla Ciebie)", "cls": "", "cb": func(): offer_tour(e)})
+	if e.kind in ["checkin", "walkin"]:
+		m.append({"label": "Zaproponuj wycieczkę lub transfer (prowizja dla Ciebie)%s" % st(e.get("asked_tour", false), e.get("tour_yes", false)), "cls": "", "dis": e.get("asked_tour", false), "cb": func(): offer_tour(e)})
 	m.append({"label": ("Pokój: %s (zmień)" % e.room.id) if e.get("room") != null else "Wybierz pokój", "cls": "", "cb": func(): pick_room(e)})
-	m.append({"label": "Zaproponuj pokój wyższej kategorii", "cls": "", "cb": func(): upsell_room(e)})
-	m.append({"label": "Zaproponuj śniadania", "cls": "", "cb": func(): upsell_bf(e)})
+	m.append({"label": "Zaproponuj pokój wyższej kategorii%s" % st(e.get("asked_up", false), e.get("upsold", false)), "cls": "", "dis": e.get("asked_up", false), "cb": func(): upsell_room(e)})
+	m.append({"label": "Zaproponuj śniadania%s" % st(e.get("asked_bf", false), int(e.get("breakfast", 0)) > 0), "cls": "", "dis": e.get("asked_bf", false), "cb": func(): upsell_bf(e)})
 	var due := due_amt(e)
 	if due > 0 and not e.get("paid", false):
 		m.append({"label": "Pobierz płatność (%s)" % U.zl(due), "cls": "", "cb": func():
 			G.ask_pay(e, due, "depozyt" if (e.kind == "checkin" and e.res.pay != "hotel") else "pierwsza noc + depozyt", func(): G.say("Płatność przyjęta. „Dziękuję, to wszystko?”"), func(): G.say("Płatność anulowana."))})
-	m.append({"label": "Zamelduj gościa", "cls": "good", "cb": func(): check_in(e)})
+	var wmin: int = 0
+	if e.get("room") != null: wmin = maxi(0, int(e.room.ready) - G.S.clock)
+	if wmin > 0:
+		m.append({"label": "Powiedz gościowi, że pokój będzie gotowy za %d min%s" % [wmin, " ✓" if e.get("informed", false) else ""], "cls": "", "dis": e.get("informed", false), "cb": func():
+			e.informed = true
+			e.pat += 6
+			G.say("„Rozumiem, poczekam %d minut. Dobrze, że ktoś mnie uprzedził.” (gość wie, na co czeka)" % wmin)})
+		m.append({"label": "Zaproponuj voucher na kawę za czekanie (−25 zł)%s" % (" ✓" if e.get("voucher", false) else ""), "cls": "", "dis": e.get("voucher", false), "cb": func():
+			e.voucher = true
+			e.pat += 6
+			G.say("„O, dziękuję, kawa umili czekanie.” (voucher przyjęty)")})
+	m.append({"label": "Zamelduj gościa" + ((" – gość poczeka %d min" % wmin) if wmin > 0 else ""), "cls": "", "cb": func(): check_in(e)})
 	if e.kind == "checkin" and no_room_for(e):
 		m.append({"label": "Brak pokoju: przenieś TEGO gościa do hotelu partnerskiego", "cls": "", "cb": func():
 			Bump.negotiate(e.res, null, func():
@@ -432,10 +449,15 @@ static func offer_tour(e: Dictionary) -> void:
 		G.S.kick += k
 		G.S.kick_risk += 1.0
 		e.sat += 0.2
+		e.tour_yes = true
 		G.say("„Wycieczka po Kazimierzu i transfer z lotniska? Czemu nie.” (prowizja: +%s dla Ciebie, nie dla hotelu)" % U.zl(k))
 	else:
 		e.sat -= 0.2
 		G.say("„Dziękuję, sam ogarnę.”")
+
+static func st(asked: bool, yes: bool) -> String:
+	if not asked: return ""
+	return " – zgoda" if yes else " – odmowa"
 
 static func next_type(t: String) -> String:
 	var ti: int = D.TYPES[t].tier + 1
@@ -730,6 +752,18 @@ static func check_in(e: Dictionary) -> void:
 	var iss: Dictionary = e.issue
 	var rm: Dictionary = e.room
 	var dt: int = D.TYPES[rm.type].tier - D.TYPES[e.type].tier
+	var wait_left: int = maxi(0, int(rm.ready) - G.S.clock)
+	if wait_left > 0:
+		var tr_: int = e.get("tier", -1)
+		var wp := 0.0
+		if tr_ >= 3: wp = 1.2 + wait_left / 30.0       # Platinum i Diamond: czekanie to nieporozumienie
+		elif tr_ == 2: wp = 0.4
+		if e.get("informed", false): wp *= 0.6
+		e.sat -= wp
+		if e.get("voucher", false):
+			e.sat += 0.8
+			G.S.today.extra -= 25
+		if wp > 0.5: e.tags.append("wait")
 	var sat: float = e.sat
 	var jol := 0.0
 	var txt: Array = []
@@ -913,13 +947,39 @@ static func close_group(e: Dictionary) -> void:
 	if n < e.qty: txt += " Reszta grupy musiała zostać w innym hotelu."
 	G.end(e, {"txt": txt, "sat": sat, "jol": int(round(2 + n * 1.5 + clampf((float(e.price) / G.rack(e.type) - 0.9) * 10, -3, 3))), "tags": ["price"], "always": true})
 
+# ---- weryfikacja spornej pozycji zależy od jej rodzaju ----
+static func verify_label(e: Dictionary) -> String:
+	match e.dkind:
+		"minibar": return "Zadzwoń do %s: czy pokojowe sprawdziły minibar?" % G.nm("wio") 
+		"parking": return "Sprawdź kamery i logi szlabanu parkingu"
+		"laundry": return "Sprawdź kwit z pralni w systemie"
+		"towel": return "Zadzwoń do %s: co zastały pokojowe w łazience?" % G.nm("wio")
+		_: return "Zadzwoń do %s: czy w pokoju czuć dym?" % G.nm("wio")
+
+static func verify_text(e: Dictionary) -> String:
+	var w: String = G.nm("wio")
+	if e.dkind in ["minibar", "towel", "smoke"]:
+		G.S["wio_ask"] = int(G.S.get("wio_ask", 0)) + 1   # każdy telefon do Wioli to jej irytacja
+	match e.dkind:
+		"minibar":
+			return "%s: „Moje dziewczyny sprawdziły minibar, brakowało: pozycja się zgadza.”" % w if e.legit else "%s: „Moje dziewczyny sprawdziły minibar, wszystko na miejscu, nic nie brakowało.” (wierzysz jej, one sprawdzają)" % w
+		"parking":
+			return "Kamery pokazują, że samochód gościa wjechał do garażu o 18:12 i wyjechał dziś rano. Szlaban zarejestrował bilet. Pozycja prawdziwa." if e.legit else "Kamery i logi szlabanu: żaden samochód na nazwisko gościa nie wjeżdżał. Gość ma rację."
+		"laundry":
+			return "W systemie jest kwit z pralni z podpisem gościa. Pozycja prawdziwa." if e.legit else "W systemie brak kwitu z pralni, pozycję wpisano na pokój obok. Gość ma rację."
+		"towel":
+			return "%s: „Ręcznik był poplamiony czymś czarnym i przypalony. Zdjęcie mam, jej dziewczyny zrobiły.” Pozycja prawdziwa." % w if e.legit else "%s: „Ręczniki w porządku, nic nie było zniszczone.” Gość ma rację." % w
+		_:
+			return "%s: „W pokoju wyczuwalny dym, popielniczka na balkonie i zapach w zasłonach.” Pozycja prawdziwa." % w if e.legit else "%s: „Nic nie czuć, czujnik też milczy.” Gość ma rację." % w
+
 # ---- wymeldowanie ----
 static func build_checkout(occ: Dictionary) -> Dictionary:
 	var g: Dictionary = occ.g
 	var e := G.new_enc("checkout", g)
 	e.title = "Wymeldowanie · rachunek"
 	e.hint = U.pick(D.HINTS[g.wallet])
-	var pool := [["Minibar – Prosecco", U.ri(60, 140)], ["Minibar – zestaw przekąsek", U.ri(30, 70)], ["Parking podziemny", 60], ["Pranie koszuli", U.ri(40, 80)], ["Opłata za uszkodzony ręcznik", U.ri(70, 120)]]
+	# trzeci element: rodzaj pozycji decyduje, JAK można ją zweryfikować
+	var pool := [["Minibar – Prosecco", U.ri(60, 140), "minibar"], ["Minibar – zestaw przekąsek", U.ri(30, 70), "minibar"], ["Parking podziemny", 60, "parking"], ["Pranie koszuli", U.ri(40, 80), "laundry"], ["Opłata za zniszczony ręcznik", U.ri(70, 120), "towel"], ["Opłata za palenie w pokoju", 250, "smoke"]]
 	pool.shuffle()
 	var items: Array = pool.slice(0, 3)
 	e.items = items
@@ -932,7 +992,10 @@ static func build_checkout(occ: Dictionary) -> Dictionary:
 	e.d_amt = items[e.disp][1]
 	e.checked = false
 	e.issue = {"k": "none", "fraud": false}
-	e.say = "„Dzień dobry, wymeldowuję się. Ale ta pozycja – „%s” – nie jest moja! Nic takiego nie brałem. Proszę to wykreślić.”" % items[e.disp][0]
+	var kind: String = items[e.disp][2]
+	e.dkind = kind
+	var claim: String = {"minibar": "Nic z minibaru nie brałem", "parking": "Nie miałem samochodu, przyjechałem pociągiem", "laundry": "Żadnej koszuli nie oddawałem do prania", "towel": "Ręczniki zostawiłem w łazience, w idealnym stanie", "smoke": "Nie palę, nigdy nie paliłem w pokoju"}[kind]
+	e.say = "„Dzień dobry, wymeldowuję się. Ale ta pozycja – „%s” – nie jest moja! %s. Proszę to wykreślić.”" % [items[e.disp][0], claim]
 	e.docs = func():
 		var rows: Array = []
 		for i in e.items.size(): rows.append([e.items[i][0] + ("  (SPÓR)" if i == e.disp else ""), U.zl(e.items[i][1]), false])
@@ -965,10 +1028,11 @@ static func build_checkout(occ: Dictionary) -> Dictionary:
 	e.menu = func():
 		if e.pay != null: return G.pay_menu(e)
 		return [
-			{"label": "Sprawdź w systemie (spór)", "cls": "", "dis": e.checked, "cb": func():
+			{"label": verify_label(e), "cls": "", "dis": e.checked, "cb": func():
 				e.checked = true
 				e.pat -= 8
-				G.say("W PMS: czujnik minibaru zarejestrował pobranie o 23:41. Pozycja prawdziwa." if e.legit else "W PMS: brak skanu minibaru, pozycja wpisana ręcznie przez pokojową „na oko”. Gość ma rację.")},
+				G.S.clock += 4
+				G.say(verify_text(e))},
 			{"label": "Pobierz pełną kwotę (%s)" % U.zl(e.total), "cls": "", "cb": func():
 				if e.legit: fin.call({"txt": "Pobrałeś pełną kwotę. Gość narzekał, ale pozycja była prawdziwa.", "sat": 6.5, "jol": 1, "rev": e.items_total, "tags": ["fair"]}, e.total)
 				else: fin.call({"txt": "Pobrałeś pełną kwotę za pozycję, której gość nie wziął. Zwrot na koncie i reklamacja czekają.", "sat": 2, "jol": -3, "rev": e.items_total - e.d_amt, "tags": ["fair", "refund"], "err": true}, e.total)},

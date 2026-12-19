@@ -381,10 +381,25 @@ static func boz_check() -> Dictionary:
 	var mood := G.boz_mood()
 	e.title = "%s sprawdza wydruki" % G.nm("boz")
 	e.hint = "Humor: %s." % ("czepia się wszystkiego" if mood > 0.4 else ("ogląda kotki w telefonie" if mood < -0.35 else "neutralna"))
+	var names: Array = []
+	for r in G.S.rooms:
+		if r.occ != null and not r.occ.ghost and not r.occ.corp: names.append([r.id, r.occ.name, r.occ.rate])
+	var nm1: Array = U.pick(names) if not names.is_empty() else ["201", "pan Kowalski", 380]
+	var finds: Array = [
+		"gość %s (pokój %s) nie zapłacił za pierwszą noc. Pobranie przeoczone." % [nm1[1], nm1[0]],
+		"w pokoju %s (%s) pobrano złą kwotę: %s zamiast %s za noc." % [nm1[0], nm1[1], U.zl(int(nm1[2]) - 40), U.zl(nm1[2])],
+		"%s (pokój %s) nie ma wpisanego depozytu na karcie, a miał być." % [nm1[1], nm1[0]],
+		"śniadania sprzedane, ale nie wpisane do rachunku pokoju %s." % nm1[0],
+		"wczesny check-in %s nie został naliczony, a gość podobno zapłacił gotówką." % nm1[1],
+		"brakuje numeru IHG w profilu gościa z pokoju %s." % nm1[0],
+		"zła kategoria pokoju w rezerwacji %s: gość dostał inny, a zmiana nie wpisana." % nm1[1],
+		"dokument gościa z pokoju %s nie został zeskanowany, a to wymóg." % nm1[0],
+	]
+	var find: String = U.pick(finds)
 	if mood < -0.35:
-		e.say = "%s odrywa się od filmiku z kotkami: „No… znalazłam błąd w płatności. Ale dziś mi się nie chce. Napraw to jakoś.”" % G.nm("boz")
+		e.say = "%s odrywa się od filmiku z kotkami: „No… coś znalazłam: %s Ale dziś mi się nie chce. Napraw to jakoś.”" % [G.nm("boz"), find]
 	else:
-		e.say = "%s kładzie wydruk na ladzie: „Błąd w korekcie faktury. I w płatności. I zobaczmy, co jeszcze znajdę. Zawsze coś się znajdzie.”" % G.nm("boz")
+		e.say = "%s kładzie wydruk na ladzie: „Patrz: %s I zobaczmy, co jeszcze znajdę. Zawsze coś się znajdzie.”" % [G.nm("boz"), find]
 	e.flags.no_walkout = true
 	e.issue = {"k": "none", "fraud": false}
 	e.menu = func():

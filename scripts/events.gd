@@ -176,21 +176,51 @@ static func latecheck(it: Dictionary) -> Dictionary:
 		if T >= 960: txt += " Pokój posprząta Piotr po południu, bo %s już nie pracuje." % G.nm("wio")
 		if o.tier >= 0 and T >= 840 and fee == 0: o.tags.append("recog")
 		G.end(e, {"txt": txt, "sat": 7, "jol": 1 if fee > 0 else 0, "no_review": true})
+	var mf: float = 0.7 if o.tier >= 0 else 1.0   # członkowie IHG płacą mniej
 	var late_pay := func(T: int, frac: float):
-		var fee: int = U.r10(o.rate * frac)
+		var fee: int = U.r10(o.rate * frac * mf)
 		if T >= 960 and not G.piotr_late_ok():
 			G.say("%s dziś po południu nie ma czasu na sprzątanie. Po 14:00 nie mogę Ci tego załatwić." % G.nm("pio"))
 			return
 		var wf: float = {"budget": 0.5, "mid": 0.85, "rich": 1.1}[o.wallet]
-		var p: float = (0.8 if desire >= T else 0.1) * wf * (0.7 + 0.6 * desperate)
 		e.pat -= 5
+		if T - desire >= 60:
+			# gość nie potrzebuje aż tak długo: to wygląda na próbę naciągnięcia
+			o.sat = clampf(o.sat - 0.8, 1.0, 10.0)
+			e.pat -= 8
+			if randf() < 0.12: grant.call(T, fee)
+			else: G.say("„Do %s?! Potrzebuję tylko do %s. Co to za próba naciągnięcia mnie na dopłatę?” (gość zirytowany)" % [U.hhmm(T), U.hhmm(desire)])
+			return
+		var p: float = (0.8 if desire >= T else 0.3) * wf * (0.7 + 0.6 * desperate)
 		if randf() < clampf(p, 0.02, 0.95): grant.call(T, fee)
-		else: G.say("„Za %s? Nie, dziękuję.”" % U.zl(fee))
+		else:
+			if T > 840 and randf() < 0.5:
+				e.flags["counter"] = T - 60
+				G.say("„Za %s? To za drogo. A może do %s i bez opłaty?”" % [U.zl(fee), U.hhmm(T - 60)])
+			else:
+				G.say("„Za %s? Nie, dziękuję.”" % U.zl(fee))
 	e.menu = func():
-		return [
-			{"label": "Zgódź się do 14:00 bez opłaty", "cls": "good", "cb": func(): grant.call(840, 0)},
-			{"label": "Zaproponuj do 16:00 za %s (30%% stawki)" % U.zl(U.r10(o.rate * 0.3)), "cls": "", "cb": func(): late_pay.call(960, 0.3)},
-			{"label": "Zaproponuj do 18:00 za %s (60%% stawki)" % U.zl(U.r10(o.rate * 0.6)), "cls": "", "cb": func(): late_pay.call(1080, 0.6)},
+		var extra: Array = []
+		if o.tier < 0:
+			extra.append({"label": "Do 14:00 bez opłaty w zamian za zapis do IHG One Rewards%s" % ("" if not e.flags.get("su", false) else " – zgoda" if o.tier >= 0 else " – odmowa"), "cls": "", "dis": e.flags.get("su", false), "cb": func():
+				e.flags["su"] = true
+				e.pat -= 4
+				if randf() < 0.6:
+					o.tier = 0
+					G.S.signups += 1
+					G.S.today.signups += 1
+					G.S.rel.boz = clampi(G.S.rel.boz + 1, -5, 5)
+					o.tags.append("recog")
+					grant.call(840, 0)
+				else:
+					o.sat = clampf(o.sat - 0.2, 1.0, 10.0)
+					G.say("„Nie, dziękuję, nie zapisuję się do żadnych programów.” (późne wymeldowanie dalej możliwe na innych warunkach)")})
+		if e.flags.has("counter"):
+			extra.append({"label": "Zgódź się na %s bez opłaty (pokój może nie być gotowy dla kolejnego gościa)" % U.hhmm(int(e.flags.counter)), "cls": "", "cb": func(): grant.call(int(e.flags.counter), 0)})
+		return extra + [
+			{"label": "Zgódź się do 14:00 bez opłaty", "cls": "", "cb": func(): grant.call(840, 0)},
+			{"label": "Zaproponuj do 16:00 za %s (%d%% stawki)" % [U.zl(U.r10(o.rate * 0.3 * mf)), int(30 * mf)], "cls": "", "cb": func(): late_pay.call(960, 0.3)},
+			{"label": "Zaproponuj do 18:00 za %s (%d%% stawki)" % [U.zl(U.r10(o.rate * 0.6 * mf)), int(60 * mf)], "cls": "", "cb": func(): late_pay.call(1080, 0.6)},
 			{"label": "Odmów: standardowy check-out o 12:00", "cls": "danger", "cb": func():
 				o.leave_at = 720
 				o.sat = clampf(o.sat - (1.5 if o.tier >= 0 else 0.8), 1.0, 10.0)

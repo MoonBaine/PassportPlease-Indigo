@@ -23,6 +23,8 @@ var actions_box: VBoxContainer
 var docs_box: VBoxContainer
 var rooms_grid: GridContainer
 var plan_box: VBoxContainer
+var book_box: VBoxContainer
+var book_tab := "off"
 var revs_box: VBoxContainer
 var rel_box: VBoxContainer
 var v := {}                   # etykiety paska górnego
@@ -286,6 +288,19 @@ func build_right() -> Control:
 	rooms_grid.add_theme_constant_override("h_separation", 3)
 	rooms_grid.add_theme_constant_override("v_separation", 3)
 	vb.add_child(rooms_grid)
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 6)
+	bh.add_child(lbl("KSIĄŻKA", 12, GOLD))
+	for t in [["in", "Goście w hotelu"], ["res", "Rezerwacje"], ["off", "Zwiń"]]:
+		var tb := btn(t[1], func():
+			book_tab = t[0]
+			update_book(), "")
+		tb.custom_minimum_size = Vector2(0, 24)
+		bh.add_child(tb)
+	vb.add_child(bh)
+	book_box = VBoxContainer.new()
+	book_box.add_theme_constant_override("separation", 1)
+	vb.add_child(book_box)
 	vb.add_child(lbl("PROGNOZA I PRZYJAZDY", 12, GOLD))
 	plan_box = VBoxContainer.new()
 	plan_box.add_theme_constant_override("separation", 1)
@@ -354,6 +369,7 @@ func refresh() -> void:
 	update_actions()
 	update_rooms()
 	update_plan()
+	update_book()
 	update_reviews()
 	update_rel()
 
@@ -486,14 +502,29 @@ func update_actions() -> void:
 	flow.add_theme_constant_override("v_separation", 8)
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for a in G.menu_items():
-		var b := btn(a.label, a.cb, a.get("cls", ""))
-		if a.get("dis", false): b.disabled = true
+		var b := btn(a.label, a.cb, action_cls(a))
+		if a.get("dis", false) or G.paused: b.disabled = true
 		flow.add_child(b)
 	actions_box.add_child(flow)
+	if G.paused: _disable_buttons(actions_box)
 	if G.S.coffee_avail and not E.done and G.S.visitor == null and not G.S.piotr_active and G.modal_open == false:
 		var side := HFlowContainer.new()
 		side.add_child(btn("☕ Wyślij portiera z kawą do %s (%s)" % [G.nm("jol_short"), D.PORTERS[G.S.porter].n], func(): G.coffee_jolanta(), ""))
 		actions_box.add_child(side)
+
+# Podpowiedzi kolorem są wyłączone: czerwone są tylko odmowy i wezwanie ochrony, reszta wygląda tak samo.
+func action_cls(a: Dictionary) -> String:
+	var c: String = a.get("cls", "")
+	if c == "gold": return c
+	var low := (a.label as String).to_lower()
+	for k in ["odmów", "odmow", "odeślij", "ochron", "anuluj płatność", "zakończ rozmowę"]:
+		if low.contains(k): return "danger"
+	return ""
+
+func _disable_buttons(n: Node) -> void:
+	for c in n.get_children():
+		if c is Button: (c as Button).disabled = true
+		_disable_buttons(c)
 
 func build_nego(E: Dictionary) -> Control:
 	var n: Dictionary = E.nego
@@ -519,7 +550,7 @@ func build_nego(E: Dictionary) -> Control:
 	h.add_child(btn("Zaproponuj cenę", func(): Stay.propose(E, int(n.value)), "gold"))
 	vb.add_child(h)
 	if n.counter > 0:
-		vb.add_child(btn("Przyjmij ofertę gościa: %s" % U.zl(n.counter), func(): Stay.accept_deal(E, int(n.counter)), "good"))
+		vb.add_child(btn("Przyjmij ofertę gościa: %s" % U.zl(n.counter), func(): Stay.accept_deal(E, int(n.counter)), ""))
 	p.add_child(vb)
 	return p
 
@@ -553,6 +584,25 @@ func update_rooms() -> void:
 		vb.add_child(b)
 		p.add_child(vb)
 		rooms_grid.add_child(p)
+
+func update_book() -> void:
+	for c in book_box.get_children(): c.queue_free()
+	var S: Dictionary = G.S
+	if S.is_empty() or book_tab == "off": return
+	if book_tab == "in":
+		var n := 0
+		for r in S.rooms:
+			if r.occ != null and r.occ.nightsLeft > 0 and not r.occ.ghost:
+				book_box.add_child(lbl("%s · %s · zostało %d n. · %s/noc" % [r.id, r.occ.name, r.occ.nightsLeft, U.zl(r.occ.rate)], 11, TXT))
+				n += 1
+		if n == 0: book_box.add_child(lbl("(brak gości w hotelu)", 11, MUT))
+	else:
+		var n2 := 0
+		for res in S.book:
+			if res.status in ["booked"] and res.arr >= S.day and res.arr <= S.day + 6:
+				book_box.add_child(lbl("%s · %s · %s · %d n. · %s%s" % [D.DAYS3[(res.arr - 1) % 7], U.hhmm(res.arr_t), res.name, res.nights, D.TYPES[res.type].n.get_slice(" ", 0), (" · IHG %s" % D.TIERS[res.tier]) if (res.tier >= 0 and res.tier_shown) else ""], 11, MUT))
+				n2 += 1
+		if n2 == 0: book_box.add_child(lbl("(brak rezerwacji w oknie 7 dni)", 11, MUT))
 
 func update_plan() -> void:
 	for c in plan_box.get_children(): c.queue_free()
@@ -627,6 +677,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 func toggle_pause() -> void:
 	G.paused = not G.paused
 	pause_lbl.visible = G.paused
+	update_actions()   # na pauzie nie da się obsługiwać gości
 
 # ---------------------------------------------------------------- toast i modal
 func show_toast(t: String) -> void:
@@ -695,7 +746,7 @@ func show_modal(d: Dictionary) -> void:
 		for r in d.rooms:
 			var b := btn("%s · %s\n%s" % [r.id, (D.TYPES[r.type].n as String).get_slice(" ", 0), r.tag], func():
 				G.modal_close()
-				d.on_room.call(r.id), "good" if r.tag == "zgodny" else "")
+				d.on_room.call(r.id), "")
 			b.disabled = not r.ok
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.custom_minimum_size = Vector2(0, 52)
