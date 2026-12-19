@@ -4,7 +4,7 @@ class_name Specials
 static var defs: Dictionary = {}
 static var order: Array = []
 
-const CODED := ["wiola", "breakdown", "filip", "outsider", "returner_bad", "returner_good", "smallroom", "jol_visit", "h_investor", "h_planner", "h_corpo", "h_dispute", "jet2_noise"]
+const CODED := ["wiola", "breakdown", "repair", "filip", "outsider", "returner_bad", "returner_good", "smallroom", "jol_visit", "h_investor", "h_planner", "h_corpo", "h_dispute", "jet2_noise"]
 
 static func time_for(id: String) -> int:
 	load_defs()

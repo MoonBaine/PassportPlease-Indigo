@@ -59,8 +59,35 @@ func free_rooms(t: String = "") -> Array:
 func occupied_count() -> int:
 	return S.rooms.filter(func(r): return r.occ != null).size()
 
-func cap_of(t: String) -> int:
-	return S.rooms.filter(func(r): return r.type == t and not r.ooo).size()
+func ooo_on(r: Dictionary, d: int) -> bool:
+	return r.ooo_until > d or (d <= S.day and r.ooo)
+
+func cap_of(t: String, d: int = -1) -> int:
+	var dd: int = S.day if d < 0 else d
+	return S.rooms.filter(func(r): return r.type == t and not ooo_on(r, dd)).size()
+
+# liczba pokoi liczonych do obłożenia (pokoje wyłączone z użytku się nie liczą)
+func nr_eff(d: int = -1) -> int:
+	var n := NR
+	for r in S.rooms:
+		if d < 0 or d <= S.day:
+			if r.ooo and r.occ == null: n -= 1
+		elif r.ooo_until > d:
+			n -= 1
+	return maxi(n, 1)
+
+func room_by_id(id: String) -> Dictionary:
+	for r in S.rooms:
+		if r.id == id: return r
+	return {}
+
+func queue_at(it: Dictionary) -> void:
+	var pos: int = S.queue.size()
+	for i in range(S.qi, S.queue.size()):
+		if S.queue[i].t > it.t:
+			pos = i
+			break
+	S.queue.insert(pos, it)
 
 func toast(t: String) -> void:
 	toast_msg.emit(t)
@@ -331,7 +358,7 @@ func overbook_calc(d: int) -> Dictionary:
 	var short := {}
 	var spare := {}
 	for t in D.ORDER:
-		var df: int = occ_on(d, t) - cap_of(t)
+		var df: int = occ_on(d, t) - cap_of(t, d)
 		short[t] = maxi(df, 0)
 		spare[t] = maxi(-df, 0)
 	for i in D.ORDER.size():
@@ -599,7 +626,7 @@ func brief(kind: String) -> void:
 	if kind == "am":
 		lines.append({"t": "Prognoza kolejnych dni (z samych rezerwacji, bez walk-inów):", "cls": "gold"})
 		for f in forecast().slice(1):
-			lines.append({"t": "  %s · %s · przyjazdy %d · wyjazdy %d · obłożenie %d%%%s" % [f.name, D.SEASONS[f.season].n.to_lower(), f.arr, f.dep, int(round(f.occ * 100.0 / NR)), "  ⚠ overbooking %d" % f.over if f.over > 0 else ""], "cls": "neg" if f.over > 0 else ""})
+			lines.append({"t": "  %s · %s · przyjazdy %d · wyjazdy %d · obłożenie %d%%%s" % [f.name, D.SEASONS[f.season].n.to_lower(), f.arr, f.dep, int(round(f.occ * 100.0 / nr_eff(f.d))), "  ⚠ overbooking %d" % f.over if f.over > 0 else ""], "cls": "neg" if f.over > 0 else ""})
 	if info.over > 0:
 		lines.append({"t": "⚠ OVERBOOKING dziś: brakuje %d pok. (po uwzględnieniu darmowych upgrade’ów do wyższych kategorii). Dopóki nie zdecydujesz, kogo przenieść, ktoś zostanie na recepcji bez pokoju." % info.over, "cls": "neg"})
 		btns.append({"label": "Rozwiąż overbooking (kogo przenieść do hotelu partnerskiego?)", "cb": func(): Bump.open(func(): brief(kind)), "cls": "danger", "id": "bump"})
@@ -765,13 +792,13 @@ func sync_rooms() -> void:
 			depart_room(r)
 
 func jol_reprice() -> void:
-	var load := float(occupied_count() + expected_remaining()) / NR
+	var load := float(occupied_count() + expected_remaining()) / nr_eff()
 	var old: int = rack("STD")
 	var goal: float = D.OCC_GOAL[S.season]
 	if load > 0.93: S.dyn = clampf(S.dyn * 1.05, 0.85, 1.35)
 	elif load < goal - 0.2 and S.clock > 900: S.dyn = clampf(S.dyn * 0.95, 0.85, 1.35)
 	if rack("STD") != old:
-		toast("%s zmieniła ceny: Standard %s (było %s). Zajęte %d/%d, przed nami %d przyjazdów." % [nm("jol_short"), U.zl(rack("STD")), U.zl(old), occupied_count(), NR, expected_remaining()])
+		toast("%s zmieniła ceny: Standard %s (było %s). Zajęte %d/%d, przed nami %d przyjazdów." % [nm("jol_short"), U.zl(rack("STD")), U.zl(old), occupied_count(), nr_eff(), expected_remaining()])
 
 func next_guest() -> void:
 	S.piotr_active = false
@@ -1060,9 +1087,10 @@ func close_day(force: bool = false) -> void:
 		room_rev += o.rate
 		o.nightsLeft -= 1
 	var T: Dictionary = S.today
-	var occ := occn / float(NR)
+	var nre: int = nr_eff()
+	var occ := occn / float(nre)
 	var adr := float(room_rev) / occn if occn > 0 else 0.0
-	var revpar := room_rev / float(NR)
+	var revpar := room_rev / float(nre)
 	var total: float = room_rev + T.extra
 	var ratio: float = total / S.target
 	var dok := dir_ok(T.dir, adr, occ)
@@ -1077,13 +1105,13 @@ func close_day(force: bool = false) -> void:
 	jolD += rc
 	jolD += 7.0 if dok else -4.0
 	var og: float = D.OCC_GOAL[S.season]
-	if occn == NR:
+	if occn >= nre:
 		jolD += 8.0 + (4.0 if ob else 0.0)
 		lines.append({"t": "100%% obłożenia%s! Jolanta jest w siódmym niebie." % (" mimo overbookingu" if ob else ""), "cls": "pos"})
 	elif ob:
-		var pen := minf(12.0, 5.0 + 2.0 * (NR - occn))
+		var pen := minf(12.0, 5.0 + 2.0 * (nre - occn))
 		jolD -= pen
-		lines.append({"t": "Przeniosłeś gości (lub był overbooking), a hotel NIE jest pełny (%d/%d). To najgorsza kombinacja: −%d pkt." % [occn, NR, int(pen)], "cls": "neg"})
+		lines.append({"t": "Przeniosłeś gości (lub był overbooking), a hotel NIE jest pełny (%d/%d). To najgorsza kombinacja: −%d pkt." % [occn, nre, int(pen)], "cls": "neg"})
 	else:
 		jolD += clampf((occ - og) * 30.0, -6.0, 5.0)
 	if avg_rev >= 0.0: jolD += (avg_rev - 7.5) * 2.0
@@ -1091,10 +1119,10 @@ func close_day(force: bool = false) -> void:
 	jolD -= maxf(0.0, T.freeUp - 2) * 2.0
 	jolD -= maxf(0.0, T.deepDisc - 1) * 2.0
 	if S.raised and jolD < 0: jolD *= 1.25
-	if T.cancel_acc > 0 and occn < NR and og >= 0.95:
+	if T.cancel_acc > 0 and occn < nre and og >= 0.95:
 		var cp := minf(8.0, 3.0 + 2.0 * T.cancel_acc)
 		jolD -= cp
-		lines.append({"t": "Zgodziłeś się na anulacje bez opłat, a hotel nie jest pełny (%d/%d). −%d pkt." % [occn, NR, int(cp)], "cls": "neg"})
+		lines.append({"t": "Zgodziłeś się na anulacje bez opłat, a hotel nie jest pełny (%d/%d). −%d pkt." % [occn, nre, int(cp)], "cls": "neg"})
 	jolD = float(int(round(jolD)))
 	S.jol = clampf(S.jol + jolD, -20.0, 100.0)
 	S.hist.append({"ratio": ratio, "day": S.day, "occ": occ, "adr": adr, "revpar": revpar, "total": total, "jolD": jolD, "season": S.season})
@@ -1104,7 +1132,7 @@ func close_day(force: bool = false) -> void:
 	if T.deepDisc > 1: msg += " „Stawki poniżej 80% katalogu? Naprawdę?”"
 	var fin := "fired" if S.jol <= 0 else ("end" if S.day >= S.week * 7 else "next")
 	var table: Array = [
-		["Sezon", D.SEASONS[S.season].n, ""], ["Obłożenie", "%d/%d (%d%%) · cel %d%%" % [occn, NR, int(round(occ * 100)), int(round(og * 100))], "pos" if occ >= og else ""],
+		["Sezon", D.SEASONS[S.season].n, ""], ["Obłożenie", "%d/%d (%d%%) · cel %d%%" % [occn, nre, int(round(occ * 100)), int(round(og * 100))], "pos" if occ >= og else ""],
 		["ADR", U.zl(adr), ""], ["RevPAR", U.zl(revpar), ""], ["Przychód z pokoi", U.zl(room_rev), ""],
 		["Przychód dodatkowy (netto)", U.zl(T.extra), "neg" if T.extra < 0 else "pos"], ["Koszt przeniesień (po stronie sprzedaży)", U.zl(T.bump_cost), ""],
 		["Razem vs plan " + U.zl(S.target), "%s (%d%%)" % [U.zl(total), int(round(ratio * 100))], "pos" if ratio >= 1.0 else "neg"],

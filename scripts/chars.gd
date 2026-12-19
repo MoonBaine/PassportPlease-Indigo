@@ -116,6 +116,7 @@ static func build(it: Dictionary) -> Dictionary:
 	match it.id:
 		"wiola": return wiola()
 		"breakdown": return breakdown()
+		"repair": return repair(it)
 		"filip": return filip()
 		"outsider": return outsider()
 		"returner_bad": return returner_bad(it)
@@ -154,95 +155,232 @@ static func wiola() -> Dictionary:
 		]
 	return e
 
-# ---------------- Tadek, technik ----------------
-static func breakdown() -> Dictionary:
-	var occ: Array = G.S.rooms.filter(func(r): return r.occ != null and r.occ.nightsLeft > 0 and not r.occ.ghost)
-	if occ.is_empty(): return wiola()
-	var room: Dictionary = U.pick(occ)
-	var fault: String = U.pick(["klimatyzacja nie działa", "zamek w drzwiach się zacina", "prysznic leje tylko zimną wodą", "telewizor nie łapie żadnego programu", "Wi-Fi w pokoju nie działa"])
-	var g := G.mk_guest(room.occ.wallet)
-	g.name = room.occ.name
-	g.first = (room.occ.name as String).split(" ")[0]
+# ---------------- Tadek, technik: usterki w pokojach ----------------
+const FAULTS := ["klimatyzacja nie działa", "zamek w drzwiach się zacina", "prysznic leje tylko zimną wodą", "telewizor nie łapie żadnego programu", "Wi-Fi w pokoju nie działa"]
+const BASE_SAT := {"tad": 8.0, "grz": 8.0, "bog": 7.5, "pat": 7.0, "mar": 6.5, "ext": 6.5}
+
+static func _adj(o: Dictionary, sat: float) -> void:
+	o.sat = clampf(o.sat + (sat - 6.0) * 0.5, 1.0, 10.0)
+	if not o.tags.has("fair"): o.tags.append("fair")
+
+# zaplanuj wynik naprawy: gość wraca do pokoju, a za chwilę dzwoni albo znowu przychodzi
+static func _later(room: Dictionary, fault: String, res: String, who: String, mins: int, note: String, st: Dictionary) -> void:
+	G.queue_at({"kind": "special", "id": "repair", "t": G.S.clock + mins, "room": room.id, "fault": fault, "res": res, "who": who, "note": note,
+		"porter_used": st.get("porter_used", false), "tad_used": st.get("tad_used", false)})
+
+static func _tad_note(txt: String) -> Dictionary:
+	var e := G.new_enc("special", staff_guest("tad", G.nm("tad") + " (technik)"))
+	e.title = "%s: wiadomość" % G.nm("tad")
+	e.hint = "Telefon od technika."
+	e.say = "„%s”" % txt
+	e.flags.no_walkout = true
+	e.issue = {"k": "none", "fraud": false}
+	e.menu = func(): return [{"label": "Dobra, dzięki", "cls": "", "cb": func(): G.end(e, {"txt": "Przyjąłeś do wiadomości.", "jol": 0, "no_review": true})}]
+	return e
+
+static func _out_of_service(room: Dictionary, days: int) -> void:
+	room.ooo = true
+	room.ooo_until = G.S.day + days
+
+static func breakdown(it: Dictionary = {}) -> Dictionary:
+	var again: bool = it.has("room")
+	var room: Dictionary = {}
+	var fault: String = ""
+	if again:
+		room = G.room_by_id(it.room)
+		fault = it.fault
+		if room.is_empty() or room.occ == null:
+			return _tad_note("Gość z pokoju %s już się wymeldował, więc z tą usterką nie ma co robić. Pokój do sprzątania." % it.room)
+	else:
+		var occ: Array = G.S.rooms.filter(func(r): return r.occ != null and r.occ.nightsLeft > 0 and not r.occ.ghost and not r.ooo)
+		if occ.is_empty(): return wiola()
+		room = U.pick(occ)
+		fault = U.pick(FAULTS)
+	var o: Dictionary = room.occ
+	var g: Dictionary = o.get("g", null) if o.get("g", null) != null else G.mk_guest(o.wallet)
+	var porter_used: bool = it.get("porter_used", false)
+	var tad_used: bool = it.get("tad_used", false)
 	var e := G.new_enc("special", g)
-	e.title = "Awaria w pokoju %s" % room.id
-	e.hint = "Gość w pokoju %s zgłasza usterkę: %s." % [room.id, fault]
-	e.say = "„Przepraszam, w pokoju %s: %s. Mógłby ktoś przyjść i to naprawić? Najlepiej od razu.”" % [room.id, fault]
+	e.title = ("Ponowna skarga: pokój %s" if again else "Awaria w pokoju %s") % room.id
+	if again:
+		e.hint = "Gość z pokoju %s: usterka (%s) nadal nie naprawiona. %s" % [room.id, fault, it.get("note", "")]
+		e.say = U.pick(["„Przepraszam, ale to nadal nie działa. Nikt tego nie naprawił, a ja płacę pełną cenę.”", "„Wróciłem po raz drugi. %s i nic się nie zmieniło. Proszę coś z tym zrobić.”".replace("%s", fault.capitalize()), "„Już byłem u Państwa z tym problemem. Ktoś coś robił, ale dalej to samo. Co dalej?”"])
+		e.sat -= 0.6
+		e.pat -= 12
+		if it.res == "worse":
+			o.sat = clampf(o.sat - 1.0, 1.0, 10.0)
+	else:
+		e.hint = "Gość w pokoju %s zgłasza usterkę: %s." % [room.id, fault]
+		e.say = "„Przepraszam, w pokoju %s: %s. Mógłby ktoś przyjść i to naprawić? Najlepiej od razu.”" % [room.id, fault]
 	e.flags.coffee = false
 	e.flags.tries = 0
 	e.issue = {"k": "none", "fraud": false}
-	var adj := func(o: Dictionary, sat: float):
-		o.sat = clampf(o.sat + (sat - 6.0) * 0.5, 1.0, 10.0)
-		if not o.tags.has("fair"): o.tags.append("fair")
-	var fixed := func(txt: String, sat: float, jol: int, rev: int = 0, rel: Dictionary = {}):
-		if room.occ != null: adj.call(room.occ, sat)
-		G.end(e, {"txt": txt + " Opinia gościa pojawi się po wymeldowaniu.", "sat": sat, "jol": jol, "rev": rev, "rel": rel, "tags": ["fair"], "no_review": true})
+	var st := {"porter_used": porter_used, "tad_used": tad_used}
 	var broken := func(txt: String, bsat: float = 3.5, bjol: int = -2):
-		room.ooo = true
-		room.ooo_until = G.S.day + (2 if G.S.rel.tad < 0 else 1)
+		_out_of_service(room, 2 if G.S.rel.tad < 0 else 1)
 		G.S.fault_debt += 1
-		if room.occ != null: adj.call(room.occ, bsat - 1.0)
+		if room.occ != null: _adj(room.occ, bsat - 1.0)
 		G.end(e, {"txt": txt + " Pokój wypadnie z puli po wyjeździe gościa.", "sat": bsat, "jol": bjol, "tags": ["fair"], "err": bjol <= -2, "no_review": true})
+	var left := func(txt: String):
+		G.end(e, {"txt": txt + " Gość wrócił do pokoju. Wynik poznasz za chwilę.", "sat": 6.0, "jol": 0, "no_review": true})
 	e.menu = func():
 		var m: Array = []
-		if not e.flags.coffee:
+		if not e.flags.coffee and not tad_used:
 			m.append({"label": "Zanieś %s kawę z automatu i uprzejmie poproś" % G.nm("tad"), "cls": "", "cb": func():
 				e.flags.coffee = true
 				G.coffee_given()
 				G.S.rel.tad = clampi(G.S.rel.tad + 1, -5, 5)
 				e.pat -= 6
 				G.say("%s wziął kawę i mruknął: „No dobra, zobaczymy.” To już coś." % G.nm("tad"))})
-		m.append({"label": "Zadzwoń do %s" % G.nm("tad"), "cls": "", "cb": func():
-			e.flags.tries += 1
-			var p: float = clampf(0.2 + 0.13 * G.S.rel.tad + (0.2 if e.flags.coffee else 0.0) - 0.1 * (e.flags.tries - 1), 0.05, 0.95)
-			if randf() < p:
-				fixed.call("%s przyszedł z wąsem i kluczem francuskim, mruknął „przecież działało” i naprawił w pięć minut." % G.nm("tad"), 8.0, 1)
-			else:
-				e.pat -= 12
-				if e.flags.tries >= 2: G.S.rel.tad = clampi(G.S.rel.tad - 1, -5, 5)
-				G.say("%s: „Przecież działa. U mnie działa. Nie ma mnie.” (rozłączył się)" % G.nm("tad"))})
-		m.append({"label": "Wyślij portiera (%s) z narzędziami" % D.PORTERS[G.S.porter].n, "cls": "", "cb": func():
-			G.send_porter(25)
-			var r := randf()
-			var pn: String = D.PORTERS[G.S.porter].n
-			if G.S.porter == "grz":
-				if r < 0.85: fixed.call("%s mruknął „przecież to się robi tak” i naprawił w pięć minut. Przy okazji pogadał z gościem o Krakowie. Gość zachwycony." % pn, 8.0, 0)
+		if not tad_used:
+			m.append({"label": "Zadzwoń do %s" % G.nm("tad"), "cls": "", "cb": func():
+				e.flags.tries += 1
+				var p: float = clampf(0.2 + 0.13 * G.S.rel.tad + (0.2 if e.flags.coffee else 0.0) - 0.1 * (e.flags.tries - 1), 0.05, 0.95)
+				if randf() >= p:
+					e.pat -= 12
+					if e.flags.tries >= 2: G.S.rel.tad = clampi(G.S.rel.tad - 1, -5, 5)
+					G.say("%s: „Przecież działa. U mnie działa. Nie ma mnie.” (rozłączył się)" % G.nm("tad"))
+					return
+				var r := randf()
+				var okp: float = clampf(0.6 + 0.05 * G.S.rel.tad, 0.4, 0.8)
+				var s2 := {"porter_used": porter_used, "tad_used": true}
+				var tn: String = G.nm("tad")
+				if r < okp:
+					_later(room, fault, "ok", "tad", U.ri(20, 40), "%s przyszedł z wąsem i kluczem francuskim, mruknął „przecież działało” i naprawił." % tn, s2)
+				elif r < okp + 0.14:
+					_later(room, fault, "part", "tad", U.ri(25, 50), "", s2)
+				elif r < okp + 0.24:
+					_later(room, fault, "next", "tad", U.ri(25, 50), "", s2)
 				else:
-					e.pat -= 10
-					G.say("%s: „Ja tu jestem od dwudziestu lat, ale to wymaga części. Zgłoś do Tadka.”" % pn)
-			elif G.S.porter == "bog":
-				if r < 0.6: fixed.call("%s przybiegł z walizką narzędzi i dokręcił wszystko co trzeba. Gość zadowolony." % pn, 7.5, 0)
-				elif r < 0.9: broken.call("%s bardzo się starał, ale przy okazji urwał coś jeszcze." % pn)
+					_later(room, fault, "fail", "tad", U.ri(30, 50), "%s grzebał godzinę i rozłożył ręce." % tn, s2)
+				left.call("%s mruknął, że zaraz zejdzie z narzędziami." % tn)})
+		if not porter_used and not tad_used:
+			m.append({"label": "Wyślij portiera (%s) z narzędziami" % D.PORTERS[G.S.porter].n, "cls": "", "cb": func():
+				G.send_porter(25)
+				var r := randf()
+				var pn: String = D.PORTERS[G.S.porter].n
+				var s2 := {"porter_used": true, "tad_used": tad_used}
+				var mins: int = U.ri(25, 45)
+				var pk: String = G.S.porter
+				if pk == "grz":
+					if r < 0.85: _later(room, fault, "ok", pk, mins, "%s mruknął „przecież to się robi tak” i naprawił. Przy okazji pogadał z gościem o Krakowie." % pn, s2)
+					else: _later(room, fault, "fail", pk, mins, "%s: „Ja tu jestem od dwudziestu lat, ale to wymaga części. Zgłoś do Tadka.”" % pn, s2)
+				elif pk == "bog":
+					if r < 0.6: _later(room, fault, "ok", pk, mins, "%s przybiegł z walizką narzędzi i dokręcił wszystko, co trzeba." % pn, s2)
+					elif r < 0.9: _later(room, fault, "worse", pk, mins, "%s bardzo się starał, ale przy okazji urwał coś jeszcze." % pn, s2)
+					else: _later(room, fault, "fail", pk, mins, "%s: „Szefie, ja to zaraz ogarnę!” (i znowu znikł)" % pn, s2)
+				elif pk == "pat":
+					if r < 0.25: _later(room, fault, "ok", pk, mins, "Patryk poczytał instrukcję w telefonie i jakimś cudem naprawił.", s2)
+					elif r < 0.75: _later(room, fault, "fail", pk, mins, "Patryk bardzo się starał, ale nie dał rady. Sympatycznie przepraszał i żartował.", s2)
+					else: _later(room, fault, "worse", pk, mins, "Patryk coś ruszył i teraz jest gorzej.", s2)
 				else:
-					e.pat -= 10
-					G.say("%s: „Szefie, ja to zaraz ogarnę!” (i znowu znikł)" % pn)
-			elif G.S.porter == "pat":
-				if r < 0.25: fixed.call("Patryk poczytał instrukcję w telefonie i jakimś cudem naprawił.", 7.0, 0)
-				else: broken.call("Patryk coś ruszył i teraz jest gorzej. Ale tak sympatycznie przepraszał i żartował, że gość jest w miarę zadowolony.", 5.5, -1)
-			else:
-				if r < 0.55: fixed.call("Marcinek szybko i konkretnie. Gość trochę przestraszony tempem, ale działa.", 6.5, 0)
-				elif r < 0.85: broken.call("Marcinek uderzył w obudowę kluczem i teraz jest gorzej.")
-				else:
-					e.pat -= 10
-					G.say("Marcinek: „Nie będę się z tym szarpał.” (poszedł)")})
+					if r < 0.55: _later(room, fault, "ok", pk, mins, "Marcinek zrobił to szybko i konkretnie.", s2)
+					elif r < 0.85: _later(room, fault, "worse", pk, mins, "Marcinek uderzył w obudowę kluczem i teraz jest gorzej.", s2)
+					else: _later(room, fault, "fail", pk, mins, "Marcinek: „Nie będę się z tym szarpał.” (poszedł)", s2)
+				left.call("%s wziął narzędzia i poszedł do pokoju." % pn)})
 		m.append({"label": "Przenieś gościa do innego pokoju", "cls": "", "cb": func():
 			var fr: Array = G.free_rooms()
 			if fr.is_empty():
 				G.say("Nie ma wolnego pokoju do przeniesienia.")
 				return
 			var nr: Dictionary = fr[0]
+			for x in fr:
+				if x.type == room.type:
+					nr = x
+					break
 			nr.occ = room.occ
 			room.occ = null
-			room.ooo = true
-			room.ooo_until = G.S.day + 1
+			_out_of_service(room, 2 if randf() < 0.3 else 1)
 			G.S.fault_debt += 1
-			adj.call(nr.occ, 7.5)
-			G.end(e, {"txt": "Przeniosłeś gościa do pokoju %s. Pewne rozwiązanie, ale pokój %s wypadł ze sprzedaży." % [nr.id, room.id], "sat": 7.5, "jol": 0, "tags": ["fair"], "no_review": true})})
+			_adj(nr.occ, 7.5)
+			G.end(e, {"txt": "Przeniosłeś gościa do pokoju %s. Pewne rozwiązanie, ale pokój %s wypadł ze sprzedaży do naprawy." % [nr.id, room.id], "sat": 7.5, "jol": 0, "tags": ["fair"], "no_review": true})})
 		m.append({"label": "Wezwij zewnętrzny serwis (−220 zł)", "cls": "", "cb": func():
-			fixed.call("Serwis przyjechał po godzinie i naprawił. Drogo, ale pewnie.", 6.5, 0, -220)})
+			G.S.today.extra -= 220
+			_later(room, fault, "ok", "ext", U.ri(50, 80), "Serwis przyjechał i naprawił. Drogo, ale pewnie.", st)
+			left.call("Zamówiłeś zewnętrzny serwis (−220 zł).")})
 		m.append({"label": "Zignoruj i uspokój gościa", "cls": "danger", "cb": func():
 			broken.call("Zbagatelizowałeś zgłoszenie.")})
 		return m
 	return e
+
+# wynik naprawy: potwierdzenie gościa albo wiadomość od Tadka
+static func repair(it: Dictionary) -> Dictionary:
+	var room: Dictionary = G.room_by_id(it.room)
+	var res: String = it.res
+	if room.is_empty() or room.occ == null:
+		if res in ["part", "next"]:
+			var d: int = U.ri(3, 5) if res == "part" else 2
+			if not room.is_empty(): _out_of_service(room, d)
+			return _tad_note("Pokój %s do wyłączenia, %s Gościa już nie ma, więc nie ma presji." % [it.room, "część będzie za kilka dni." if res == "part" else "serwis dopiero jutro."])
+		return _tad_note("Pokój %s: gość już się wymeldował. Naprawa nie ma już znaczenia." % it.room)
+	if res in ["fail", "worse"]:
+		return breakdown(it)
+	var o: Dictionary = room.occ
+	var who: String = it.who
+	if res == "ok":
+		var g: Dictionary = o.get("g", null) if o.get("g", null) != null else G.mk_guest(o.wallet)
+		var e := G.new_enc("special", g)
+		e.title = "Telefon z pokoju %s" % room.id
+		e.hint = it.note
+		e.say = U.pick(["„Dzień dobry, tu pokój %s. Już działa, dziękuję. Szybko poszło.”", "„Pokój %s, chciałem tylko dać znać, że wszystko wróciło do normy. Dziękuję!”", "„Dzwonię z pokoju %s. Naprawione. Miło, że tak sprawnie.”"]) % room.id
+		e.flags.no_walkout = true
+		e.issue = {"k": "none", "fraud": false}
+		e.menu = func():
+			return [{"label": "Cieszę się, że wszystko działa", "cls": "", "cb": func():
+				var s: float = BASE_SAT.get(who, 7.0)
+				_adj(o, s)
+				if who == "tad": G.S.rel.tad = clampi(G.S.rel.tad + 1, -5, 5)
+				G.end(e, {"txt": "Usterka w pokoju %s naprawiona. Opinia gościa pojawi się po wymeldowaniu." % room.id, "sat": s, "jol": 1 if who in ["tad", "grz"] else 0, "tags": ["fair"], "no_review": true})}]
+		return e
+	# część albo serwis dopiero jutro: Tadek dzwoni, a Ty musisz zdecydować, co z gościem
+	var days: int = U.ri(3, 5) if res == "part" else 2
+	var tn: String = G.nm("tad")
+	var te := G.new_enc("special", staff_guest("tad", tn + " (technik)"))
+	te.title = "%s: nie da się dziś" % tn
+	te.hint = "Pokój %s (%s). Gość nadal tam mieszka, zostało %d nocy." % [room.id, it.fault, o.nightsLeft]
+	if res == "part":
+		te.say = "„Słuchaj, tu trzeba wymienić część. Zamawiam, będzie za %d dni. Do tego czasu pokój %s niech stoi pusty, bo to i tak nie ruszy.”" % [days, room.id]
+	else:
+		te.say = "„Dzisiaj tego nie ruszę. Serwis przyjedzie dopiero jutro. Pokój %s do jutra niech będzie wyłączony.”" % room.id
+	te.flags.no_walkout = true
+	te.issue = {"k": "none", "fraud": false}
+	var mark := func():
+		_out_of_service(room, days)
+		G.S.log.append("Pokój %s wyłączony z użytku na %d dni (%s)." % [room.id, days, it.fault])
+	te.menu = func():
+		var m: Array = []
+		m.append({"label": "Przenieś gościa do innego pokoju, a ten wyłącz z użytku", "cls": "", "cb": func():
+			var fr: Array = G.free_rooms()
+			if fr.is_empty():
+				G.say("Nie ma teraz wolnego, czystego pokoju. Wybierz coś innego.")
+				return
+			var nr: Dictionary = fr[0]
+			for x in fr:
+				if x.type == room.type:
+					nr = x
+					break
+			var worse: bool = D.TYPES[nr.type].tier < D.TYPES[room.type].tier
+			nr.occ = room.occ
+			room.occ = null
+			mark.call()
+			_adj(nr.occ, 6.0 if worse else 7.5)
+			G.end(te, {"txt": "Przeniosłeś gościa do pokoju %s%s. Pokój %s jest wyłączony na kilka dni: nie liczy się do obłożenia, ale zmniejsza pulę przy overbookingu." % [nr.id, " (niższa kategoria, gość to zauważył)" if worse else "", room.id], "sat": 7, "jol": 0, "tags": ["fair"], "no_review": true})})
+		m.append({"label": "Zostaw gościa i przeproś z rabatem 15% na resztę pobytu", "cls": "", "cb": func():
+			o.rate = U.r10(o.rate * 0.85)
+			mark.call()
+			_adj(o, 4.5)
+			G.end(te, {"txt": "Gość zostaje w pokoju z usterką, ale dostał 15%% rabatu. Po jego wyjeździe pokój %s zostaje wyłączony." % room.id, "sat": 4.5, "jol": 0, "tags": ["fair"], "no_review": true})})
+		m.append({"label": "Wezwij zewnętrzny serwis, naprawią dziś (−350 zł)", "cls": "", "cb": func():
+			G.S.today.extra -= 350
+			_adj(o, 6.5)
+			G.end(te, {"txt": "Zewnętrzny serwis naprawił usterkę jeszcze dziś. Drogo (−350 zł), ale pokój %s zostaje w sprzedaży." % room.id, "sat": 6.5, "jol": 0, "tags": ["fair"], "no_review": true})})
+		m.append({"label": "Zostaw tak, jak jest, bez rabatu", "cls": "", "cb": func():
+			mark.call()
+			_adj(o, 2.5)
+			if not o.tags.has("rude"): o.tags.append("rude")
+			G.end(te, {"txt": "Gość został w niedziałającym pokoju bez żadnej rekompensaty. Opinia będzie odpowiednia. Po jego wyjeździe pokój %s zostaje wyłączony." % room.id, "sat": 3, "jol": -1, "tags": ["rude"], "no_review": true})})
+		return m
+	return te
 
 # ---------------- Filip, prezes (goście specjalni) ----------------
 static func filip() -> Dictionary:

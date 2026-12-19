@@ -134,6 +134,24 @@ func _ready() -> void:
 			var tres := {"nights": 1 + i % 5}
 			print("[%s] %s" % [tg.nat, Talk.checkin(tg, tres, i % 7 == 0, i % 10 == 0)])
 		get_tree().quit()
+	elif "--repair" in OS.get_cmdline_user_args():   # test przepływu usterek
+		G.new_game()
+		G.S.clock = 900
+		G.sell_rooms("STD", 1, 3, 300, "Test Gosc", "mid", false)
+		var rm: Dictionary = G.S.rooms.filter(func(r): return r.occ != null)[0]
+		for res in ["ok", "fail", "worse", "part", "next"]:
+			for who in ["tad", "grz", "bog"]:
+				var ee := Chars.repair({"room": rm.id, "fault": "klimatyzacja nie działa", "res": res, "who": who, "note": "n", "porter_used": who != "tad", "tad_used": who == "tad"})
+				var items: Array = ee.menu.call()
+				print("[repair] %s/%s: %d opcji | %s" % [res, who, items.size(), ee.title])
+				if res == "part" and who == "tad":
+					items[0].cb.call()
+					print("[repair] ooo=%s until=%d nr_eff=%d" % [rm.ooo, rm.ooo_until, G.nr_eff()])
+					rm.ooo = false
+					rm.ooo_until = 0
+		var e1 := Chars.breakdown()
+		print("[repair] first: ", e1.title, " opcji ", e1.menu.call().size())
+		get_tree().quit()
 	elif "--brief" in OS.get_cmdline_user_args():
 		G.new_game()
 	elif "--demo" in OS.get_cmdline_user_args():
@@ -405,7 +423,7 @@ func update_top() -> void:
 	v.rev.text = "%s / %s" % [U.zl(proj), U.zl(S.target)]
 	v.rev.add_theme_color_override("font_color", POS if proj >= S.target else (NEG if proj < S.target * 0.5 else Color.WHITE))
 	var n: int = G.occupied_count()
-	v.occ.text = "%d/%d (%d%%)" % [n, G.NR, int(round(n / float(G.NR) * 100.0))]
+	v.occ.text = "%d/%d (%d%%)" % [n, G.nr_eff(), int(round(n / float(G.nr_eff()) * 100.0))]
 	jol_bar.value = clampf(S.jol, 0, 100)
 
 func update_scene() -> void:
@@ -631,7 +649,7 @@ func update_plan() -> void:
 	var S: Dictionary = G.S
 	var fc: Array = G.forecast()
 	for f in fc:
-		var t := "%s%s: przyj. %d · wyj. %d · obł. %d%%%s" % ["DZIŚ " if f.d == S.day else "", f.name, f.arr, f.dep, int(round(f.occ * 100.0 / G.NR)), (" ⚠ overbooking %d" % f.over) if f.over > 0 else ""]
+		var t := "%s%s: przyj. %d · wyj. %d · obł. %d%%%s" % ["DZIŚ " if f.d == S.day else "", f.name, f.arr, f.dep, int(round(f.occ * 100.0 / G.nr_eff(f.d))), (" ⚠ overbooking %d" % f.over) if f.over > 0 else ""]
 		plan_box.add_child(lbl(t, 12, NEG if f.over > 0 else (TXT if f.d == S.day else MUT)))
 	plan_box.add_child(lbl("Jeszcze dziś przyjadą:", 12, GOLD))
 	var n := 0
