@@ -140,6 +140,11 @@ func _ready() -> void:
 		if "--walkin" in OS.get_cmdline_user_args():
 			G.S.queue = [{"kind": "walkin", "t": 960}]
 			G.S.qi = 0
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--special="):
+				G.S.queue = [{"kind": "special", "id": a.substr(10), "t": G.S.clock}]
+				G.S.qi = 0
+				G.S.piotr_active = false
 		if "--outsider" in OS.get_cmdline_user_args():
 			G.S.queue = [{"kind": "special", "id": "outsider", "t": 960}]
 			G.S.qi = 0

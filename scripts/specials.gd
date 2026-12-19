@@ -55,7 +55,11 @@ static func build_json(def: Dictionary) -> Dictionary:
 	e.time_label = def.get("time", "")
 	e.issue = {"k": "none", "fraud": false}
 	for k in def.get("init", {}): e.flags[k] = randf() < float(def.init[k])
-	e.docs = func(): return def.get("docs", [])
+	if def.get("id_check", false):
+		if e.flags.get("minor", false): g.id.dob = G.today_u() - int(17.0 * 365.25 * 86400) - U.ri(0, 200) * 86400
+		e.docs = func(): return [{"t": "id", "g": g, "nophoto": false}] + def.get("docs", [])
+	else:
+		e.docs = func(): return def.get("docs", [])
 	e.menu = func():
 		if e.pay != null: return G.pay_menu(e)
 		var m: Array = []
@@ -74,9 +78,34 @@ static func run_option(e: Dictionary, op: Dictionary) -> void:
 	if op.has("reveal") or op.has("info"):
 		e.flags[op.get("set", "chk")] = true
 		e.pat -= float(op.get("pat", 5))
+		G.S.clock += int(op.get("time", 0))
 		if op.has("reveal"): G.say(op.t if e.flags.get(op.reveal, false) else op.f)
 		else: G.say(op.info)
 		return
+	if op.get("needs_id", false) and e.flags.get("minor", false):
+		G.S.today.incidents += 1
+		if e.flags.get("idchk", false):
+			G.end(e, {"txt": "Wiedziałeś, że jedna z osób ma 17 lat, i mimo to wynająłeś pokój. Bożena i Jolanta dowiedzą się o tym jeszcze dziś.", "sat": 5, "jol": -6, "err": true, "no_review": true})
+		else:
+			G.end(e, {"txt": "Nie sprawdziłeś dokumentów, a jedna z osób okazała się niepełnoletnia. Ktoś zgłosił to do Bożeny. Incydent.", "sat": 4, "jol": -4, "err": true, "no_review": true})
+		return
+	if op.get("dayuse", false):
+		if G.free_rooms("").is_empty():
+			G.say(op.get("need_msg", "Brak wolnego pokoju."))
+			return
+		var end_t: int = G.S.clock + 180
+		var late_ok: bool = G.piotr_late_ok()
+		if end_t >= 960 and not late_ok and not e.flags.get("dayuse_warned", false):
+			e.flags["dayuse_warned"] = true
+			G.say("Uwaga: pokój skończy się po 16:00, a Wiola już nie pracuje i Piotr dziś nie ma czasu na sprzątanie. Pokój będzie czysty dopiero jutro (wypada ze sprzedaży na dzisiejszą noc). Jeśli mimo to chcesz, wybierz ponownie.")
+			return
+		if not e.get("paid", false):
+			G.ask_pay(e, int(op.pay), "Day Use 3h", func(): run_option(e, op), func(): G.say("Płatność anulowana. Para czeka."))
+			return
+		var rooms: Array = G.free_rooms("")
+		rooms.sort_custom(func(a, b): return D.TYPES[a.type].tier < D.TYPES[b.type].tier)
+		var dr: Dictionary = rooms[0]
+		G.mark_dirty(dr, end_t, false, end_t >= 960 and late_ok)
 	var cands: Array = []
 	for oc in op.outcomes:
 		if _match(oc.get("when", {}), e.flags): cands.append(oc)

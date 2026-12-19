@@ -80,6 +80,13 @@ func say(t: String) -> void:
 		E.say = t
 	changed.emit()
 
+# portier bywa zajęty (naprawa, kawa, awantura): wtedy nie da się go oddelegować do obsługi gości
+func porter_busy() -> bool:
+	return int(S.get("porter_until", 0)) > S.clock
+
+func send_porter(mins: int) -> void:
+	S["porter_until"] = S.clock + mins
+
 func boz_mood() -> float:
 	return sin(S.day * 1.7 + S.clock / 240.0)
 
@@ -686,6 +693,7 @@ func coffee_jolanta() -> void:
 	S.last_coffee = S.day
 	var pk: String = S.porter
 	var pn: String = D.PORTERS[pk].n
+	send_porter(20)
 	var q: Dictionary = {"grz": [0.85, 0.15, 0.0], "bog": [0.6, 0.4, 0.0], "pat": [0.35, 0.65, 0.0], "mar": [0.1, 0.35, 0.55]}[pk]
 	var r := randf()
 	var d := 0.0
@@ -789,6 +797,11 @@ func next_guest() -> void:
 		changed.emit()
 		next_guest()
 		return
+	if int(S.get("wait_pen", 0)) > 0:   # ten gość czekał, bo poprzedni gadał z recepcjonistą
+		E.pat -= 18.0 * int(S.wait_pen)
+		E.sat -= 0.6
+		S["wait_pen"] = 0
+		toast("Ten gość czekał przy ladzie dłużej, niż by chciał.")
 	if S.lobby_dirty:
 		E.sat -= 0.8
 		E.tags.append("dirty")

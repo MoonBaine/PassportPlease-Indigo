@@ -190,6 +190,7 @@ static func breakdown() -> Dictionary:
 				if e.flags.tries >= 2: G.S.rel.tad = clampi(G.S.rel.tad - 1, -5, 5)
 				G.say("%s: „Przecież działa. U mnie działa. Nie ma mnie.” (rozłączył się)" % G.nm("tad"))})
 		m.append({"label": "Wyślij portiera (%s) z narzędziami" % D.PORTERS[G.S.porter].n, "cls": "", "cb": func():
+			G.send_porter(25)
 			var r := randf()
 			var pn: String = D.PORTERS[G.S.porter].n
 			if G.S.porter == "grz":
@@ -622,6 +623,7 @@ static func jet2_noise() -> Dictionary:
 					neighbors.call()
 					calm.call("Obiecali ciszę, a po dwudziestu minutach było głośniej niż wcześniej. Sąsiedzi nie spali.", -1)},
 			{"label": "Wyślij portiera (%s)" % pn, "cls": "", "cb": func():
+				G.send_porter(30)
 				var p: float = {"grz": 0.85, "bog": 0.6, "pat": 0.5, "mar": 0.35}[G.S.porter]
 				if randf() < p:
 					calm.call("%s pogadał z nimi po męsku (i trochę po angielsku). Zrobiło się cicho." % pn, 1)
@@ -649,7 +651,8 @@ static func spawn_visitor() -> void:
 	var room: Dictionary = U.pick(occ)
 	var kind: String = U.pick(["keys", "flowers", "askroom"])
 	G.S.today.visitors += 1
-	G.S.visitor = {"kind": kind, "room": room, "t": 10.0, "who": U.pick(["młoda kobieta", "starszy pan", "chłopak z plecakiem", "kurier"]), "taken": false}
+	G.S.visitor = {"kind": kind, "room": room, "t": 10.0, "who": U.pick(["młoda kobieta", "starszy pan", "chłopak z plecakiem", "kurier"]), "taken": false,
+		"inroom": randf() < 0.55, "urgent": randf() < 0.35, "surprise": randf() < 0.8, "shady": randf() < 0.1, "checked": false}
 	G.toast("Ktoś nowy stanął przy ladzie i czeka. Masz chwilę, żeby się nim zająć.")
 
 static func visitor_text() -> String:
@@ -681,15 +684,50 @@ static func visitor_menu() -> Array:
 	var v: Dictionary = G.S.visitor
 	var m: Array = []
 	if v.kind == "askroom":
-		m.append({"label": "Nie podawaj numeru pokoju: zaproponuj zostawienie wiadomości lub kontakt przez recepcję", "cls": "good", "cb": func(): visitor_done(true, "Zapisałeś wiadomość i obiecałeś, że gość oddzwoni. Dyskrecja zachowana.", 0.4)})
-		m.append({"label": "Podaj numer pokoju (to tylko chwila)", "cls": "danger", "cb": func():
+		m.append({"label": "Nie podawaj numeru pokoju: zaproponuj zostawienie wiadomości lub kontakt przez recepcję", "cls": "", "cb": func(): visitor_done(true, "Zapisałeś wiadomość i obiecałeś, że gość oddzwoni. Dyskrecja zachowana.", 0.4)})
+		m.append({"label": "Zadzwoń do pokoju i zapytaj gościa, czy chce rozmawiać", "cls": "", "cb": func():
+			if v.inroom and randf() < 0.7: visitor_done(true, "Gość odebrał i zgodził się zejść. Rozmowa na ladzie, bez wiedzy o numerze pokoju.", 0.3)
+			else: visitor_done(true, "Nikt nie odebrał albo gość nie miał ochoty. Osoba zostawiła wiadomość. Trochę zeszło.", -0.3)})
+		m.append({"label": "Podaj numer pokoju (to tylko chwila)", "cls": "", "cb": func():
 			if randf() < 0.5: visitor_done(false, "Pod pokojem zrobiła się awantura: to nie był znajomy. Gość zgłasza naruszenie prywatności.", -2.5, 0.0, -3)
 			else: visitor_done(false, "Nic się nie stało, ale to było nieostrożne i niezgodne z procedurą.", -0.3)})
-	else:
-		var what := "klucze" if v.kind == "keys" else "kwiaty"
-		m.append({"label": "Przyjmij %s i zadzwoń do gościa w pokoju" % what, "cls": "good", "cb": func(): visitor_done(true, "Wpisałeś %s do księgi i zadzwoniłeś do pokoju. Gość zszedł, podziękował." % what, 0.8)})
-		m.append({"label": "Poproś o chwilę cierpliwości i dokończ obecną rozmowę", "cls": "", "cb": func():
-			v.t -= 6.0
-			G.say("„Dobrze, poczekam.” (osoba przy ladzie patrzy na zegarek)")})
-		m.append({"label": "Odeślij: „nie przyjmujemy rzeczy od osób trzecich”", "cls": "danger", "cb": func(): visitor_done(false, "Odesłałeś osobę z niczym. Adresat dowie się o tym od kogoś innego i nie będzie zadowolony.", -1.2, 0.0, 0)})
+		return m
+	var what := "klucze" if v.kind == "keys" else "kwiaty"
+	var porter_ok: bool = not G.porter_busy()
+	m.append({"label": "Zadzwoń do gościa w pokoju", "cls": "", "cb": func():
+		if not v.inroom:
+			visitor_done(true, "Nikt nie odbiera. Zostawiłeś %s w depozycie z notatką.%s" % [what, " Gość akurat ich potrzebował." if (v.kind == "keys" and v.urgent) else ""], -0.9 if (v.kind == "keys" and v.urgent) else -0.1)
+		elif v.kind == "flowers" and v.surprise:
+			visitor_done(true, "Gość zszedł, ale niespodzianka została zepsuta („Ach, to miało być niespodzianką…”).", -0.7)
+		else:
+			visitor_done(true, "Gość zszedł, odebrał %s i podziękował." % what, 0.8)})
+	m.append({"label": "Przyjmij do depozytu, wpisz do księgi i zostaw wiadomość", "cls": "", "cb": func():
+		if v.kind == "keys" and v.urgent: visitor_done(true, "Klucze czekają w depozycie, ale gość potrzebował ich od razu i dowiedział się za późno.", -1.0)
+		elif v.kind == "flowers" and v.surprise: visitor_done(true, "Kwiaty w chłodni, karteczka przy kluczu. Gość wraca i ma niespodziankę. Perfekcyjnie.", 1.0)
+		else: visitor_done(true, "%s w depozycie, gość odebrał przy najbliższej okazji. Bez fajerwerków." % what.capitalize(), 0.4)})
+	m.append({"label": "Poproś portiera, żeby zaniósł do pokoju%s" % ("" if porter_ok else " (jest zajęty na zleceniu)"), "cls": "", "cb": func():
+		if not porter_ok:
+			G.say("Portier jest teraz na zleceniu i nie ma go przy recepcji. Musisz wybrać coś innego.")
+			return
+		G.send_porter(10)
+		var r := randf()
+		if r < 0.1: visitor_done(false, "Portier zapukał pod zły numer. Pomyłka wyszła dopiero po godzinie.", -1.3)
+		elif not v.inroom: visitor_done(true, "Portier zostawił %s pod drzwiami: nikogo nie było. Trochę niepewnie, ale dotarło." % what, 0.1)
+		elif v.kind == "flowers" and not v.surprise: visitor_done(true, "Portier zaniósł kwiaty. Gość się ucieszył.", 0.9)
+		else: visitor_done(true, "Portier zaniósł %s do drzwi. Gość zadowolony z obsługi." % what, 0.8)})
+	if not v.checked:
+		m.append({"label": "Sprawdź, kto to jest i od kogo (ok. 3 min)", "cls": "", "cb": func():
+			v.checked = true
+			G.S.clock += 3
+			if v.shady:
+				visitor_done(true, "Osoba plącze się w zeznaniach: nie ma żadnego zlecenia. Odesłana. Dobrze, że zapytałeś.", 0.2, 0.0, 2)
+			else:
+				if G.E != null: G.E.pat -= 4
+				G.say("„Przecież to zwykła dostawa…” (osoba lekko się zżyma, ale wszystko się zgadza; tracisz trochę czasu)")})
+	m.append({"label": "Poproś o chwilę cierpliwości i dokończ obecną rozmowę", "cls": "", "cb": func():
+		v.t -= 6.0
+		G.say("„Dobrze, poczekam.” (osoba przy ladzie patrzy na zegarek)")})
+	m.append({"label": "Odeślij: „nie przyjmujemy rzeczy od osób trzecich”", "cls": "danger", "cb": func():
+		if v.kind == "keys" and not v.urgent: visitor_done(false, "Odesłałeś osobę. Gość dostał klucze od innej osoby, ale mruknął coś o „sztywnych zasadach”.", -0.5)
+		else: visitor_done(false, "Odesłałeś osobę z niczym. Adresat dowie się o tym od kogoś innego i nie będzie zadowolony.", -1.2, 0.0, 0)})
 	return m

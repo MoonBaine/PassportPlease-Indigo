@@ -31,7 +31,10 @@ static func typo_of(name: String) -> String:
 	parts[parts.size() - 1] = out
 	return " ".join(parts)
 
-static func pick_issue() -> String:
+static func pick_issue(safe := false) -> String:
+	if safe:
+		if randf() >= 0.35: return "none"
+		return U.pick(["expired", "expired", "nodoc", "photo_missing", "typo", "typo", "underage"])
 	if randf() >= 0.4: return "none"
 	return U.pick(["expired", "expired", "nodoc", "nodoc", "photo_missing", "typo", "typo", "namemis", "photo", "photo", "underage", "forged"])
 
@@ -50,6 +53,10 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 	e.tier_known = res.tier >= 0 and res.tier_shown
 	e.biz = res.biz
 	var rg = G.reg_of(res.regular) if res.regular >= 0 else null
+	# stały gość lub członek programu IHG prawie nigdy nie jest oszustem
+	if (rg != null or res.tier >= 0) and randf() < 0.99:
+		e.safe = true
+		res.fake = false
 	if rg != null:
 		e.reg = rg
 		g.look = rg.look
@@ -67,7 +74,7 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 		g.look.cloth = Color("2b2b2b")
 		apply_issue(e, "none")
 	else:
-		apply_issue(e, pick_issue())
+		apply_issue(e, pick_issue(e.get("safe", false)))
 	e.say = "„Dzień dobry, mam rezerwację na %d %s. Poproszę o zameldowanie.”" % [res.nights, "noce" if res.nights > 1 else "noc"]
 	if e.early: e.say += " „Wiem, że jestem przed czasem. Czy pokój jest już gotowy? Jeśli nie, chętnie poczekam.”"
 	if res.get("stored", false): e.say = "„Dzień dobry, wróciłem po bagaż i pokój, tak jak się umawialiśmy.”" if not res.get("grudge", false) else "„Wróciłem, jak kazał pan. Mam nadzieję, że tym razem pokój jest gotowy, skoro rano obiecywano mi coś innego.”"
@@ -77,8 +84,69 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 	if res.corp: e.say = "„Good evening. We are the team from Pune, %d nights, invoice to the company.”" % res.nights
 	if e.tier >= 2 and e.tier_known and randf() < 0.5: e.say += " (pokazuje aplikację IHG na telefonie)"
 	if e.lux: e.hint += " Dwie duże walizki i torba podróżna."
+	if e.tier >= 2:
+		e.decay *= {2: 1.1, 3: 1.3, 4: 1.5}[e.tier]
+		if e.tier_known and e.tier >= 3: e.hint += " Członek %s spodziewa się szybkiej obsługi." % D.TIERS[e.tier]
+	make_chatty(e)
 	setup(e)
 	return e
+
+# ---- gadatliwy gość: chce rekomendacji, a Ty możesz pogadać, zbyć albo oddelegować ----
+static func make_chatty(e: Dictionary) -> void:
+	if e.get("res") != null and (e.res.corp or e.res.get("jet2", false)): return
+	if randf() < 0.22:
+		e.chatty = true
+		e.porter_away = randf() < 0.3
+		e.say += " „A tak przy okazji, jest Pan stąd? Co by Pan polecił do jedzenia i co warto zobaczyć? Bo słyszałem tyle różnych opinii…”"
+
+static func waiting_now() -> bool:
+	var S: Dictionary = G.S
+	if S.visitor != null: return true
+	return S.qi < S.queue.size() and S.queue[S.qi].t <= S.clock + 3
+
+static func chat_menu(e: Dictionary) -> Array:
+	var m: Array = []
+	var wait := waiting_now()
+	m.append({"label": "Pogadaj z gościem o okolicy (ok. 6 min)%s" % (" · ktoś czeka przy ladzie" if wait else ""), "cls": "", "cb": func():
+		e.chat_done = true
+		e.pat -= 6
+		G.S.clock += 6
+		e.sat += 0.8
+		e.tags.append("chat")
+		if wait:
+			G.S["wait_pen"] = int(G.S.get("wait_pen", 0)) + 1
+			G.say("Polecasz pierogarnię na Kazimierzu i spacer wzdłuż Wisły. Gość zachwycony, ale kolejny gość przy ladzie coraz głośniej wzdycha.")
+		else:
+			G.say("Polecasz kilka miejsc i opowiadasz o Kazimierzu. Gość rozpromieniony: „Wreszcie ktoś lokalny!”")})
+	m.append({"label": "Zbądź uprzejmie i wróć do formalności", "cls": "", "cb": func():
+		e.chat_done = true
+		e.pat -= 2
+		if wait:
+			e.sat -= 0.7
+			G.say("„Rozumiem, kolejka. Dziękuję.” (gość zawiedziony; ktoś czeka, więc to usprawiedliwione, ale w opinii może wyjść, że recepcja była mało przyjazna)")
+		else:
+			e.sat -= 1.3
+			G.say("„Aha… no dobrze.” (nikt nie czeka, a Ty go zbyłeś; to niezbyt uprzejme)")
+		if randf() < (0.4 if wait else 0.8): e.tags.append("unfriendly")})
+	if e.get("porter_away", false) or G.porter_busy():
+		m.append({"label": "Oddeleguj zameldowanie portierowi (portiera nie ma: jest w pokoju na zleceniu)", "cls": "", "cb": func():
+			e.pat -= 3
+			G.say("Portiera nie ma przy recepcji, jest na zleceniu na piętrze. Musisz zdecydować sam: pogadać albo zbyć gościa.")})
+	else:
+		m.append({"label": "Oddeleguj zameldowanie portierowi (%s), a sam pogadaj z gościem" % D.PORTERS[G.S.porter].n, "cls": "", "cb": func():
+			e.chat_done = true
+			e.sat += 0.8
+			e.tags.append("chat")
+			G.S.clock += 5
+			G.send_porter(15)
+			if not Romance.porter_handle(e):
+				G.say("Portier rozkłada ręce: nie ma gotowego pokoju dla tego gościa. Dokończ sam.")})
+	return m
+
+static func menu_chat_hook(e: Dictionary) -> Array:
+	if e.get("chatty", false) and not e.get("chat_done", false) and e.kind in ["checkin", "walkin"]:
+		return chat_menu(e)
+	return []
 
 static func walkin_from(old: Dictionary, price: int) -> Dictionary:
 	if old.get("nk", "") == "wawel": Hotels.rel_add("wawel", -1)
@@ -163,7 +231,7 @@ static func apply_issue(e: Dictionary, k: String) -> void:
 		"typo":
 			if e.get("res") != null:
 				e.res.name = typo_of(e.res.name)
-				if randf() < 0.2:
+				if randf() < 0.2 and not e.get("safe", false):
 					e.issue.fraud = true
 					g.card_bad = randf() < 0.6
 					g.nervous = true
@@ -238,14 +306,21 @@ static func no_room_for(e: Dictionary) -> bool:
 static func menu(e: Dictionary) -> Array:
 	if e.pay != null: return G.pay_menu(e)
 	if e.kind == "noshow": return noshow_menu(e)
-	var m: Array = []
+	var m: Array = menu_chat_hook(e)
 	if e.kind == "checkin" or e.kind == "walkin":
-		m.append({"label": "Poproś o wyjaśnienie dokumentów", "cls": "", "cb": func():
+		m.append({"label": "Dokładnie sprawdź dokumenty i poproś o wyjaśnienia (ok. 3 min)", "cls": "", "cb": func():
 			e.pat -= 5
-			G.say(explain_text(e))})
-	if needs_alt(e) and not e.get("alt_shown", false):
+			G.S.clock += 3
+			e.explained = true
+			if e.issue.k == "none":
+				e.sat -= 0.3
+				G.say("„Wszystko się zgadza, prawda? Czemu mnie Pan tak sprawdza?” (dokumenty w porządku: strata czasu i lekkie zdziwienie gościa)")
+			else:
+				G.say(explain_text(e))})
+	if needs_alt(e) and e.get("explained", false) and not e.get("alt_shown", false):
 		m.append({"label": "Poproś o drugi dokument", "cls": "", "cb": func():
 			e.pat -= 4
+			G.S.clock += 2
 			e.alt_shown = true
 			G.say("Gość podaje prawo jazdy. Dane się zgadzają." if e.g.alt else "„Nie mam nic innego.”")})
 	if e.kind == "group":
@@ -318,7 +393,7 @@ static func menu(e: Dictionary) -> Array:
 				# obiecany wcześniejszy pokój, a gość ma iść na kawę: awantura
 				e.sat -= 2.5
 				e.pat -= 15
-				if randf() < 0.4:
+				if not e.res.get("nonref", false) and randf() < 0.1:
 					G.end(e, {"txt": "Gość: „Płacę (zapisuję się) za wcześniejszy pokój, a Pan odsyła mnie z bagażem na miasto?!” Zabrał walizki, zrezygnował z rezerwacji i obiecał napisać, co o tym myśli. Opinia w drodze.", "sat": 1.5, "jol": -3, "tags": ["upgrade", "rude"], "err": true})
 					return
 				e.res.grudge = true
@@ -646,6 +721,9 @@ static func pick_room(e: Dictionary) -> void:
 
 # ---- finalizacja ----
 static func check_in(e: Dictionary) -> void:
+	if e.get("chatty", false) and not e.get("chat_done", false):
+		e.sat -= 0.8
+		if randf() < 0.5: e.tags.append("unfriendly")
 	if e.get("room") == null:
 		G.say("Najpierw wybierz pokój.")
 		return
