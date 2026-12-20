@@ -695,7 +695,7 @@ func brief(kind: String) -> void:
 	if kind == "am":
 		lines.append({"t": "Sezon: %s. %s" % [sd.n, sd.note], "cls": "gold"})
 		lines.append({"t": D.WDNOTE[si % 7], "cls": ""})
-		lines.append({"t": "Portier na zmianie: %s, %s" % [D.PORTERS[S.porter].n, D.PORTERS[S.porter].d], "cls": ""})
+		lines.append({"t": "Portier na zmianie: %s." % D.PORTERS[S.porter].n, "cls": ""})
 		for pl in S.pay_lines: lines.append({"t": pl, "cls": "pos"})
 		if S.raised: lines.append({"t": "%s: „Panie %s, przypominam, że dostał Pan podwyżkę. Oczekuję teraz więcej: inicjatywy, ADR-u i zero wpadek.”" % [nm("jol_short"), nm("me_voc")], "cls": "neg"})
 		if S.coffee_fee: lines.append({"t": "%s: „Od dziś kawa dla personelu jest płatna. Wyniki są słabe, a ja nie będę dokładać do kawusi.” (poczęstowanie kogoś kawą może Cię kosztować)" % nm("jol_short"), "cls": "neg"})

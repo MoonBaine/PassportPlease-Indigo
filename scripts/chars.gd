@@ -507,7 +507,7 @@ static func outsider() -> Dictionary:
 		if not f.porter:
 			m.append({"label": "Skinąć na portiera (2 na 1)", "cls": "", "cb": func():
 				f.porter = true
-				G.say("Portier (%s) stanął dwa kroki za Tobą, ręce wzdłuż ciała. %s" % [D.PORTERS[G.S.porter].n, "Marcinek zaciska pięści. Szybko, polubownie, póki jeszcze można." if G.S.porter == "mar" else "Spojrzenie mówi „ja tu tylko stoję”."])})
+				G.say("Portier (%s) stanął dwa kroki za Tobą, ręce wzdłuż ciała." % D.PORTERS[G.S.porter].n)})
 		if not f.sec:
 			m.append({"label": "Wezwij ochronę (dojedzie za kilka minut)", "cls": "", "cb": func():
 				f.sec = true

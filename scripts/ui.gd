@@ -450,7 +450,7 @@ func build_right() -> Control:
 	# --- ZESPÓŁ
 	rel_box = VBoxContainer.new()
 	rel_box.add_theme_constant_override("separation", 4)
-	vb.add_child(zone("ZESPÓŁ I FIRMA", "relacje wewnątrz hotelu", C_TEAM, rel_box))
+	vb.add_child(zone("INDIGO TEAM", "relacje wewnątrz hotelu", C_TEAM, rel_box))
 	# --- OPINIE
 	revs_box = VBoxContainer.new()
 	revs_box.add_theme_constant_override("separation", 4)
