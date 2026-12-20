@@ -110,6 +110,7 @@ static func staff_guest(key: String, label: String) -> Dictionary:
 	g.flag = ""
 	g.look = staff_look(key)
 	g.id.look = g.look
+	g["staff"] = true
 	return g
 
 static func build(it: Dictionary) -> Dictionary:

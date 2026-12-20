@@ -11,6 +11,9 @@ const PAPER := Color("f2ead3")
 const INK := Color("2a2a2a")
 const POS := Color("4cc38a")
 const NEG := Color("ef6b6b")
+const C_GUEST := Color("3fb8a5")    # wszystko, co dotyczy gościa przy ladzie
+const C_HOTEL := Color("5b9bd5")    # pokoje, księga, prognoza, telefony
+const C_TEAM := Color("b58cf0")     # relacje wewnątrz hotelu
 
 var scene: SceneView
 var l_title: Label
@@ -21,6 +24,8 @@ var l_say: Label
 var pbar: ProgressBar
 var actions_box: VBoxContainer
 var docs_box: VBoxContainer
+var l_cat: Label
+var speech_panel: PanelContainer
 var modal_panel: Control
 var right_vb: VBoxContainer
 var rooms_grid: GridContainer
@@ -64,10 +69,52 @@ func make_theme() -> Theme:
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	return t
 
+
+# ---------------------------------------------------------------- strefy panelu
+func sb_left(bg: Color, accent: Color, bar := 4, pad := 8) -> StyleBoxFlat:
+	var st := sb(bg, accent, 0, pad)
+	st.border_width_left = bar
+	st.content_margin_left = pad + bar
+	return st
+
+func zone(title: String, sub: String, accent: Color, body: Control, open := true) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	var head := Button.new()
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.add_theme_font_size_override("font_size", 14)
+	head.add_theme_color_override("font_color", accent.lightened(0.35))
+	head.add_theme_color_override("font_hover_color", Color.WHITE)
+	var hs := sb_left(accent.darkened(0.62), accent, 6, 6)
+	head.add_theme_stylebox_override("normal", hs)
+	head.add_theme_stylebox_override("hover", sb_left(accent.darkened(0.5), accent, 6, 6))
+	head.add_theme_stylebox_override("pressed", hs)
+	head.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var bp := pc(sb_left(Color(accent.r, accent.g, accent.b, 0.06), accent.darkened(0.3), 3, 6))
+	bp.add_child(body)
+	bp.visible = open
+	var set_txt := func(o: bool): head.text = "%s %s   %s" % ["▾" if o else "▸", title, sub]
+	set_txt.call(open)
+	head.pressed.connect(func():
+		bp.visible = not bp.visible
+		set_txt.call(bp.visible))
+	box.add_child(head)
+	box.add_child(bp)
+	return box
+
+func subhead(t: String, accent: Color) -> Label:
+	var l := lbl(t, 12, accent.lightened(0.3))
+	l.add_theme_constant_override("line_spacing", 0)
+	return l
+
+func tint(b: Button, accent: Color) -> void:
+	b.add_theme_stylebox_override("normal", sb_left(PANEL2, accent, 5, 5))
+	b.add_theme_stylebox_override("hover", sb_left(Color("27604f"), accent.lightened(0.3), 5, 5))
+
 func btn(label: String, cb: Callable, cls := "") -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(0, 36)
+	b.custom_minimum_size = Vector2(0, 34)
 	b.pressed.connect(cb)
 	match cls:
 		"good":
@@ -312,11 +359,16 @@ func build_left() -> Control:
 	scene.clip_contents = true
 	vb.add_child(scene)
 	var sp := pc(sb(PANEL, Color("2f6b57"), 2, 10))
-	sp.custom_minimum_size = Vector2(0, 150)
+	sp.custom_minimum_size = Vector2(0, 120)
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 3)
-	l_title = lbl("", 12, GOLD)
-	sv.add_child(l_title)
+	var trow := HBoxContainer.new()
+	trow.add_theme_constant_override("separation", 10)
+	l_cat = lbl("", 12, C_GUEST)
+	trow.add_child(l_cat)
+	l_title = lbl("", 13, GOLD)
+	trow.add_child(l_title)
+	sv.add_child(trow)
 	var who := HBoxContainer.new()
 	l_name = lbl("", 17, Color.WHITE)
 	who.add_child(l_name)
@@ -328,22 +380,23 @@ func build_left() -> Control:
 	pbar.add_theme_stylebox_override("fill", sb(POS, Color(0, 0, 0, 0), 0, 0))
 	who.add_child(pbar)
 	sv.add_child(who)
-	l_hint = lbl("", 12, MUT, true)
+	l_hint = lbl("", 14, Color("b9cdbf"), true)
 	sv.add_child(l_hint)
 	l_banner = lbl("", 14, NEG, true)
 	sv.add_child(l_banner)
-	var sayp := pc(sb(Color("0c1f19"), GOLD, 0, 8))
+	var sayp := pc(sb(Color("0c1f19"), GOLD, 0, 6))
 	l_say = lbl("", 16, TXT, true)
 	sayp.add_child(l_say)
 	sv.add_child(sayp)
 	sp.add_child(sv)
+	speech_panel = sp
 	vb.add_child(sp)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	actions_box = VBoxContainer.new()
 	actions_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	actions_box.add_theme_constant_override("separation", 6)
+	actions_box.add_theme_constant_override("separation", 4)
 	var mg := MarginContainer.new()
 	mg.add_theme_constant_override("margin_left", 10)
 	mg.add_theme_constant_override("margin_right", 10)
@@ -361,41 +414,47 @@ func build_right() -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO   # panel nigdy nie poszerza okna, najwyżej przewija się w bok
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 6)
-	vb.add_child(lbl("DOKUMENTY", 12, GOLD))
+	vb.add_theme_constant_override("separation", 10)
+	# --- GOŚĆ
 	docs_box = VBoxContainer.new()
 	docs_box.add_theme_constant_override("separation", 6)
-	vb.add_child(docs_box)
-	vb.add_child(lbl("PLAN POKOI (czysty = można sprzedać · brud + godzina = sprzątanie · ↗ = wymeldowanie)", 12, GOLD))
+	vb.add_child(zone("GOŚĆ PRZY LADZIE", "dokumenty i rezerwacja", C_GUEST, docs_box))
+	# --- HOTEL
+	var hb := VBoxContainer.new()
+	hb.add_theme_constant_override("separation", 4)
+	hb.add_child(subhead("PLAN POKOI", C_HOTEL))
+	hb.add_child(lbl("zielony: czysty, do sprzedaży · czerwony: brud i godzina sprzątania · ↗ wymeldowanie", 11, MUT, true))
 	rooms_grid = GridContainer.new()
 	rooms_grid.columns = 8
 	rooms_grid.add_theme_constant_override("h_separation", 3)
 	rooms_grid.add_theme_constant_override("v_separation", 3)
-	vb.add_child(rooms_grid)
+	hb.add_child(rooms_grid)
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 6)
-	bh.add_child(lbl("KSIĄŻKA", 12, GOLD))
+	bh.add_child(subhead("KSIĄŻKA", C_HOTEL))
 	for t in [["in", "Goście w hotelu"], ["res", "Rezerwacje"], ["off", "Zwiń"]]:
 		var tb := btn(t[1], func():
 			book_tab = t[0]
 			update_book(), "")
 		tb.custom_minimum_size = Vector2(0, 24)
 		bh.add_child(tb)
-	vb.add_child(bh)
+	hb.add_child(bh)
 	book_box = VBoxContainer.new()
 	book_box.add_theme_constant_override("separation", 1)
-	vb.add_child(book_box)
-	vb.add_child(lbl("PROGNOZA I PRZYJAZDY", 12, GOLD))
+	hb.add_child(book_box)
+	hb.add_child(subhead("PROGNOZA I PRZYJAZDY", C_HOTEL))
 	plan_box = VBoxContainer.new()
 	plan_box.add_theme_constant_override("separation", 1)
-	vb.add_child(plan_box)
-	vb.add_child(lbl("ZESPÓŁ I RELACJE", 12, GOLD))
+	hb.add_child(plan_box)
+	vb.add_child(zone("HOTEL", "pokoje, księga, prognoza", C_HOTEL, hb))
+	# --- ZESPÓŁ
 	rel_box = VBoxContainer.new()
-	vb.add_child(rel_box)
-	vb.add_child(lbl("OPINIE GOŚCI", 12, GOLD))
+	rel_box.add_theme_constant_override("separation", 4)
+	vb.add_child(zone("ZESPÓŁ I FIRMA", "relacje wewnątrz hotelu", C_TEAM, rel_box))
+	# --- OPINIE
 	revs_box = VBoxContainer.new()
 	revs_box.add_theme_constant_override("separation", 4)
-	vb.add_child(revs_box)
+	vb.add_child(zone("OPINIE GOŚCI", "po wymeldowaniu", GOLD, revs_box, false))
 	right_vb = vb
 	scroll.add_child(vb)
 	p.add_child(scroll)
@@ -496,6 +555,14 @@ func mood_of(E) -> String:
 	if E == null: return "neutral"
 	return "happy" if E.pat > 60 else ("neutral" if E.pat > 30 else "angry")
 
+# Rodzaj rozmowy: gość, telefon, rozmowa z zespołem. Każdy ma swój kolor ramki.
+func cat_of(E: Dictionary) -> Array:
+	if E.g.get("staff", false): return ["ROZMOWA Z ZESPOŁEM", C_TEAM]
+	var t: String = E.title
+	if E.kind in ["cancel_call", "hotelcall"] or t.begins_with("Telefon"): return ["TELEFON", C_HOTEL]
+	if E.kind == "checkout": return ["WYMELDOWANIE", C_GUEST]
+	return ["GOŚĆ", C_GUEST]
+
 func update_speech() -> void:
 	var E = G.E
 	var S: Dictionary = G.S
@@ -508,6 +575,10 @@ func update_speech() -> void:
 		pbar.value = 0
 		return
 	var t: String = E.time_label if E.time_label != "" else U.hhmm(S.clock)
+	var cat := cat_of(E)
+	l_cat.text = "● " + str(cat[0])
+	l_cat.add_theme_color_override("font_color", cat[1])
+	speech_panel.add_theme_stylebox_override("panel", sb(PANEL, cat[1], 2, 10))
 	l_title.text = "%s · %s" % [t, E.title]
 	l_name.text = (E.g.name if E.g.flag == "" else "[%s] %s" % [E.g.flag, E.g.name]) + "   "
 	l_hint.text = E.hint
@@ -515,6 +586,7 @@ func update_speech() -> void:
 		l_banner.text = Chars.visitor_text() + "  [zostało %d s]" % int(ceil(S.visitor.t))
 	elif S.piotr_active and not S.has("piotr_story"): Crew.piotr_start()
 	if S.visitor == null: l_banner.text = Crew.piotr_banner() if S.piotr_active else ""
+	l_banner.add_theme_color_override("font_color", NEG if S.visitor != null else C_TEAM)
 	l_say.text = Talk.gfix(E.say, E.g.flag != "" and E.g.get("fem", false))
 	pbar.value = clampf(E.pat, 0, 100)
 
@@ -540,8 +612,13 @@ func paper(title: String, rows: Array) -> PanelContainer:
 func update_docs() -> void:
 	for c in docs_box.get_children(): c.queue_free()
 	var E = G.E
-	if E == null or E.done: return
-	for d in E.docs.call():
+	if E == null or E.done:
+		docs_box.add_child(lbl("Nikogo przy ladzie.", 13, MUT))
+		return
+	var dl: Array = E.docs.call()
+	if dl.is_empty():
+		docs_box.add_child(lbl("Rozmowa wewnętrzna, bez dokumentów." if E.g.get("staff", false) else "Brak dokumentów do sprawdzenia.", 13, MUT))
+	for d in dl:
 		match d.t:
 			"id":
 				var g: Dictionary = d.g
@@ -595,15 +672,52 @@ func update_actions() -> void:
 		return
 	if E.nego != null and not E.get("deal", false) and E.pay == null and not G.S.piotr_active and not E.done:
 		actions_box.add_child(build_nego(E))
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 8)
-	flow.add_theme_constant_override("v_separation", 8)
-	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for a in G.menu_items():
-		var b := btn(a.label, a.cb, action_cls(a))
-		if a.get("dis", false) or G.paused: b.disabled = true
-		flow.add_child(b)
-	actions_box.add_child(flow)
+	var items: Array = G.menu_items()
+	var grouped: bool = items.size() >= 6 and E.kind in ["checkin", "walkin", "group", "transfer"]
+	if grouped:
+		var buckets := {}
+		for a in items:
+			var gk: String = action_group(a)
+			if not buckets.has(gk): buckets[gk] = []
+			buckets[gk].append(a)
+		var odm: Array = buckets.get("ODMOWA", [])
+		for gk in ["KONTROLA GOŚCIA", "SPRZEDAŻ", "POKÓJ I MELDUNEK"]:
+			var arr: Array = buckets.get(gk, [])
+			if gk == "POKÓJ I MELDUNEK": arr = arr + odm
+			if arr.is_empty(): continue
+			var col: Color = GROUP_COL[gk]
+			var grow := HBoxContainer.new()
+			grow.add_theme_constant_override("separation", 8)
+			var gbar := ColorRect.new()
+			gbar.color = col
+			gbar.custom_minimum_size = Vector2(3, 0)
+			grow.add_child(gbar)
+			var gl := lbl(GROUP_SHORT[gk], 11, col.lightened(0.25))
+			gl.custom_minimum_size = Vector2(64, 0)
+			grow.add_child(gl)
+			var gf := HFlowContainer.new()
+			gf.add_theme_constant_override("h_separation", 5)
+			gf.add_theme_constant_override("v_separation", 4)
+			gf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			for a in arr:
+				var b := btn(a.label, a.cb, action_cls(a))
+				b.custom_minimum_size = Vector2(0, 30)
+				b.add_theme_font_size_override("font_size", 14)
+				if action_cls(a) == "": tint(b, col)
+				if a.get("dis", false) or G.paused: b.disabled = true
+				gf.add_child(b)
+			grow.add_child(gf)
+			actions_box.add_child(grow)
+	else:
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 8)
+		flow.add_theme_constant_override("v_separation", 8)
+		flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for a in items:
+			var b := btn(a.label, a.cb, action_cls(a))
+			if a.get("dis", false) or G.paused: b.disabled = true
+			flow.add_child(b)
+		actions_box.add_child(flow)
 	if G.paused: _disable_buttons(actions_box)
 	if G.S.coffee_avail and not E.done and G.S.visitor == null and not G.S.piotr_active and G.modal_open == false:
 		var side := HFlowContainer.new()
@@ -611,6 +725,22 @@ func update_actions() -> void:
 		if G.porter_busy(): cb.disabled = true
 		side.add_child(cb)
 		actions_box.add_child(side)
+
+const GROUP_ORDER := ["KONTROLA GOŚCIA", "SPRZEDAŻ", "POKÓJ I MELDUNEK", "ODMOWA"]
+const GROUP_SHORT := {"KONTROLA GOŚCIA": "GOŚĆ", "SPRZEDAŻ": "SPRZEDAŻ", "POKÓJ I MELDUNEK": "POKÓJ", "ODMOWA": "ODMOWA"}
+const GROUP_COL := {"KONTROLA GOŚCIA": Color("3fb8a5"), "SPRZEDAŻ": Color("e6b655"), "POKÓJ I MELDUNEK": Color("4cc38a"), "ODMOWA": Color("ef6b6b")}
+
+func action_group(a: Dictionary) -> String:
+	var low := (a.label as String).to_lower()
+	if action_cls(a) == "danger" and not low.contains("zapis"): return "ODMOWA"
+	for k in ["dokument", "sprawdź", "faktur"]:
+		if low.contains(k): return "KONTROLA GOŚCIA"
+	if low.contains("voucher") or low.contains("gotowy za"): return "KONTROLA GOŚCIA"
+	for k in ["zaproponuj", "zapis do klubu", "członkostwo", "rozpoznaj status", "wczesny check-in", "welcome", "wyższej", "śniadan", "wycieczk"]:
+		if low.contains(k): return "SPRZEDAŻ"
+	for k in ["pokój", "pokoju", "pobierz", "obciąż", "zamelduj", "zatwierdź", "wiol", "przechowaj", "oddeleguj", "gotowy za", "zwolnij", "kontrakt", "hotelu partner"]:
+		if low.contains(k): return "POKÓJ I MELDUNEK"
+	return "KONTROLA GOŚCIA"
 
 # Podpowiedzi kolorem są wyłączone: czerwone są tylko odmowy i wezwanie ochrony, reszta wygląda tak samo.
 func action_cls(a: Dictionary) -> String:
@@ -739,23 +869,42 @@ func update_reviews() -> void:
 		revs_box.add_child(p)
 
 func update_rel() -> void:
-	for c in rel_box.get_children(): c.queue_free()
+	for c in rel_box.get_children():
+		rel_box.remove_child(c)
+		c.queue_free()
 	var S: Dictionary = G.S
-	var rows := [[G.nm("tad") + " (technik)", S.rel.tad], [G.nm("wio") + " (HSK)", S.rel.wio], [G.nm("pio") + " (sprzątanie)", S.rel.pio], [G.nm("boz") + " (recepcja)", S.rel.boz], [G.nm("fil") + " (prezes)", S.rel.fil]]
+	rel_box.add_child(subhead("RELACJE (−10 … +10)", C_TEAM))
+	var rows := [[G.nm("tad"), "technik", S.rel.tad], [G.nm("wio"), "sprzątanie", S.rel.wio], [G.nm("pio"), "sprzątanie", S.rel.pio], [G.nm("boz"), "kierowniczka", S.rel.boz], [G.nm("fil"), "prezes", S.rel.fil]]
 	for r in rows:
-		var l := lbl("%s: %s%d" % [r[0], "+" if r[1] > 0 else "", r[1]], 13, POS if r[1] > 0 else (NEG if r[1] < 0 else MUT))
-		rel_box.add_child(l)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		var nl := lbl("%s" % r[0], 14, TXT)
+		nl.custom_minimum_size = Vector2(76, 0)
+		h.add_child(nl)
+		var rl := lbl(r[1], 11, MUT)
+		rl.custom_minimum_size = Vector2(84, 0)
+		h.add_child(rl)
+		h.add_child(RelBar.new(int(r[2])))
+		var vl := lbl("%s%d" % ["+" if r[2] > 0 else "", r[2]], 14, POS if r[2] > 0 else (NEG if r[2] < 0 else MUT))
+		vl.custom_minimum_size = Vector2(30, 0)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		h.add_child(vl)
+		rel_box.add_child(h)
 	var bm: float = G.boz_mood()
-	rel_box.add_child(lbl("Bożena dziś: %s · Standard dziś %s (Jolanta zmienia ceny)" % [("czepia się!" if (bm > 0.4 or S.boz.alert > 0) else ("ogląda kotki" if bm < -0.35 else "neutralna")), U.zl(G.rack("STD"))], 12, MUT, true))
-	rel_box.add_child(lbl("Zdrowie: %d%%%s · haki na Bożenę: %d · plotki: %d" % [S.hp, " (kontuzja)" if S.injury > 0 else "", S.evidence, S.rumors], 12, MUT))
+	rel_box.add_child(lbl("%s dziś: %s" % [G.nm("boz"), ("czepia się" if (bm > 0.4 or S.boz.alert > 0) else ("ogląda kotki" if bm < -0.35 else "neutralna"))], 13, TXT))
+	rel_box.add_child(subhead("TY", C_TEAM))
+	rel_box.add_child(lbl("Zdrowie %d%%%s · haki na Bożenę %d · plotki %d" % [S.hp, " (kontuzja)" if S.injury > 0 else "", S.evidence, S.rumors], 13, MUT, true))
+	rel_box.add_child(lbl("Portier: %s · prowizje %s · wynik awansowy %d/%d · frustracja %d/4" % [D.PORTERS[S.porter].n, U.zl(S.kick), int(Campaign.raise_score()), int(Campaign.NEED_PROMO), S.frus], 13, MUT, true))
 	Hotels.init()
 	var hs: Array = []
 	for hid in Hotels.LIST: hs.append("%s %+d" % [Hotels.LIST[hid].n.split(" ")[0], Hotels.rel(hid)])
-	rel_box.add_child(lbl("Hotele (relacje): %s" % " · ".join(hs), 12, MUT, true))
-	if S.act == 2: rel_box.add_child(lbl("Akt II · tydz. %d/4 · pojedynek z %s: %d:%d · haki: %d · zespół: %d · podejrzliwość %s: %d · grafik: %s" % [S.a2_week, G.nm("jol_short"), S.duel_w, S.duel_l, S.ev_jol, S.team, G.nm("jol_short"), S.susp, {"std": "standard", "extra": "dodatkowa osoba", "save": "cięcia"}[S.sched]], 12, MUT, true))
-	if S.affair >= 1: rel_box.add_child(lbl("Gabinet %s: poziom %d · poparcie u %s: %d" % [G.nm("jol_short"), S.affair, G.nm("boz"), S.lobby], 12, MUT, true))
-	rel_box.add_child(lbl("Portier: %s · prowizje (Twoje): %s · wynik awansowy: %d/%d · frustracja: %d/4" % [D.PORTERS[S.porter].n, U.zl(S.kick), int(Campaign.raise_score()), int(Campaign.NEED_PROMO), S.frus], 12, MUT, true))
-	if S.lobby_dirty: rel_box.add_child(lbl("Lobby jest brudne! Goście to widzą.", 13, NEG))
+	rel_box.add_child(subhead("HOTELE PARTNERSKIE", C_TEAM))
+	rel_box.add_child(lbl(" · ".join(hs), 13, MUT, true))
+	if S.act == 2:
+		rel_box.add_child(subhead("AKT II", C_TEAM))
+		rel_box.add_child(lbl("Tydzień %d/4 · pojedynek z %s %d:%d · haki %d · zespół %d · podejrzliwość %d · grafik: %s" % [S.a2_week, G.nm("jol_short"), S.duel_w, S.duel_l, S.ev_jol, S.team, S.susp, {"std": "standard", "extra": "dodatkowa osoba", "save": "cięcia"}[S.sched]], 13, MUT, true))
+	if S.affair >= 1: rel_box.add_child(lbl("Gabinet %s: poziom %d · poparcie u %s: %d" % [G.nm("jol_short"), S.affair, G.nm("boz"), S.lobby], 13, MUT, true))
+	if S.lobby_dirty: rel_box.add_child(lbl("Lobby jest brudne! Goście to widzą.", 14, NEG))
 
 func _process(_d: float) -> void:
 	if scene != null and scene.amb: scene.queue_redraw()
