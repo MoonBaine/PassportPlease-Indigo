@@ -298,16 +298,20 @@ static func _act(e: Dictionary, occ: Dictionary, act: String) -> void:
 					o.txt = "Pokazałeś dowód i pobrałeś pełną kwotę. Gość przyznał się do pomyłki%s." % (", choć niechętnie" if temp in ["liar", "fiery"] else "")
 					o.sat = 7.2 + m * 0.5
 					o.jol = 1
+					o.why = "słuszna opłata utrzymana, dowód pokazany"
+					o.tags = ["wrong"]
 				else:
 					o.txt = "Pobrałeś pełną kwotę. Gość narzekał, ale pozycja była prawdziwa."
 					o.sat = 6.0 + m
 					o.jol = 1
+					o.tags = ["wrong"]
 				o.rev = items_total
 			else:
 				removed = 0
 				o.txt = "Pobrałeś pełną kwotę za pozycję, której gość nie wziął%s. Zwrot na koncie i reklamacja czekają." % (" (a dowód to potwierdzał)" if proof == "illegit" else "")
 				o.sat = 2.0 + m * 0.5
 				o.jol = -4 if proof == "illegit" else -3
+				o.why = "obciążono gościa za coś, czego nie wziął" + (", a dowód to pokazywał" if proof == "illegit" else "")
 				o.err = true
 				o.tags = ["fair", "refund"]
 				o.rev = items_total - amt
@@ -316,14 +320,16 @@ static func _act(e: Dictionary, occ: Dictionary, act: String) -> void:
 			removed = amt
 			var voucher: int = 25 if act == "voucher" else 0
 			o.rev = items_total - amt - voucher
-			o.tags = ["fair", "refund"] if act == "waive" else ["kind", "fair"]
+			o.tags = (["fair", "refund"] if not legit else ["comm"]) if act == "waive" else ["kind", "comm"]
 			o.sat = (8.0 if legit else 8.6) + m + (1.0 if act == "voucher" else 0.0)
 			if legit:
 				o.txt = "Zdjąłeś pozycję, która była słuszna%s. Gość zadowolony, hotel stracił kilka złotych." % (" (miałeś na to dowód)" if proof == "legit" else "")
 				o.jol = -2 if proof == "legit" else -1
+				o.why = "zdjęta opłata, która należała się hotelowi"
 			else:
 				o.txt = "Zdjąłeś błędną pozycję. Uczciwie i bez dramatu."
 				o.jol = 1
+				o.why = "błędna pozycja zdjęta, bez sporu"
 			if act == "voucher": o.txt += " Dodałeś voucher na kawę (−25 zł)."
 			o.waive = amt + voucher
 			o.waive_sure = proof == "illegit"

@@ -224,6 +224,7 @@ static func tip() -> Dictionary:
 		if fee > 0:
 			m.append({"label": "Naliczyć opłatę %s (%s)" % [{"smoke": "za palenie w pokoju", "pet": "za zwierzę", "extra": "za dodatkową osobę"}[kind], U.zl(fee)], "dis": not e.flags.known, "cls": "danger", "cb": func():
 				if e.flags.evidence and truth:
+					if rb.occ != null and not rb.occ.tags.has("strict"): rb.occ.tags.append("strict")
 					done.call("Naliczyłeś opłatę. Gość z %s zrzędził, ale zapłacił. Skarżący dostał wyrazy wdzięczności." % rb.id, 8.5, 2, fee, 3.5, false)
 				elif truth:
 					done.call("Naliczyłeś opłatę bez twardego dowodu. Gość z %s zrobił awanturę i opłata poszła do anulowania. Skarżący mimo to ma rację, ale hotel wyszedł na amatorów." % rb.id, 6.0, -3, 0, 2.5, true)

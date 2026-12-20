@@ -71,6 +71,92 @@ const REV := {
 		"top": ["Fantastic! The reception team was outstanding.", "Best hotel in Krakow, we will be back!", "Went above and beyond. 10/10.", "Love the brick and green tiles, and the people!"],
 	},
 }
+# opinie zależne od temperamentu: temp -> przedział -> [PL...], EN w REV_T_EN
+const REV_T := {
+	"calm": {
+		"lo": ["Spokojnie piszę, ale trzeba to powiedzieć: pobyt poniżej oczekiwań.", "Nie lubię narzekać, tutaj jednak nie mogę tego pominąć. Spodziewałem się znacznie więcej."],
+		"mid": ["Pobyt poprawny. Bez zachwytów, bez skarg.", "Wszystko działało, obsługa uprzejma. Trójka z plusem.", "Normalny hotel, normalny pobyt. Jeszcze się zastanowię, czy wrócę."],
+		"hi": ["Spokojny, udany pobyt. Polecam.", "Wszystko zgodnie z planem, obsługa życzliwa.", "Miło i bez niespodzianek. Dziękuję."],
+		"top": ["Pobyt bez zarzutu. Dziękuję całemu zespołowi.", "Jedna z lepszych recepcji, z jakimi miałem do czynienia. Wrócę."],
+	},
+	"fussy": {
+		"lo": ["Szczegóły, szczegóły, szczegóły. Za dużo drobnych potknięć, żeby je zignorować.", "Przy takiej cenie wymagam dopracowania. Tu go zabrakło. Mam listę uwag."],
+		"mid": ["Wszystko niby w porządku, ale kilka drobiazgów mnie uwierało. Sprawdzałem rachunek dwa razy.", "Jest dobrze, ale nie idealnie. Zwróciłem uwagę na parę rzeczy i oby ktoś to przeczytał.", "Hotel ma potencjał. Trochę więcej dbałości o detale i byłoby wyraźnie wyżej."],
+		"hi": ["Dopatrzyłem się detali i ku mojemu zdziwieniu nie było się do czego przyczepić.", "Pedantycznie sprawdziłem pokój i rachunek. Wszystko w porządku, a to rzadkie."],
+		"top": ["Przyczepić się nie było do czego, a naprawdę szukałem. Brawo.", "Pełna profesjonalność. Rachunek co do złotówki."],
+	},
+	"liar": {
+		"lo": ["Obsługa nie słuchała, co mówię. Rozczarowanie.", "Czułem się traktowany jak podejrzany. Nie wrócę.", "Nie polecam. Recepcja trzymała się swoich zasad za bardzo."],
+		"mid": ["Całkiem okej, choć parę rzeczy mogło pójść inaczej.", "Hotel w porządku, recepcja trochę sztywna.", "Bywało lepiej, bywało gorzej. Tyle."],
+		"hi": ["Fajny pobyt, miła ekipa.", "Polecam, zwłaszcza lokalizację. Recepcja ogarnięta.", "Było dobrze, naprawdę."],
+		"top": ["Świetny hotel, świetna załoga! Mówię szczerze.", "Rewelacja, tak się powinno robić hotele."],
+	},
+	"forget": {
+		"lo": ["Zgubiłem się w formalnościach i nikt mi nie pomógł się odnaleźć.", "Wyjechałem zmęczony i zdezorientowany. Chyba nie tak to miało wyglądać."],
+		"mid": ["Niby było dobrze, choć niewiele pamiętam. Chyba o to chodzi.", "Pokój ładny, recepcja pomocna. Tylko gdzie ja odłożyłem klucz?", "Ogólnie okej. Dopiero w taksówce sprawdziłem, czy wszystko mam."],
+		"hi": ["Przemiła obsługa, pomogli mi ogarnąć wszystko, o czym zapomniałem.", "Dziękuję za cierpliwość! Przydała się.", "Super klimat i cierpliwa recepcja. Wrócę, jeśli tylko zapamiętam adres."],
+		"top": ["Pomogli mi ze wszystkim, o czym zapomniałem. Rewelacja!", "Recepcja zadbała nawet o to, o czym sam nie pamiętałem. Dziękuję!"],
+	},
+	"fiery": {
+		"lo": ["SKANDAL. Wyszedłem wściekły i nie zamierzam tego ukrywać.", "Tak się nie traktuje gości! Nigdy więcej.", "Najgorsza recepcja, jaką widziałem. Ręce opadają."],
+		"mid": ["Początek był nerwowy, potem się uspokoiło. Ostatecznie bez rewelacji.", "Parę razy podniosłem głos, ale obsługa wytrzymała. Przeciętnie.", "Było gorąco, ale obie strony ochłonęły. Trójka."],
+		"hi": ["Najpierw się zdenerwowałem, a potem musiałem przyznać, że obsługa stanęła na wysokości.", "Charakter mam trudny, ale tu dali radę. Polecam!", "Dobre miejsce, choć od progu miałem pretensje. Szybko przeszły."],
+		"top": ["Wow! Wszedłem z pretensjami, wyszedłem zachwycony.", "Wyjątkowo trudny dzień, a recepcja ratowała sytuację. Bez dwóch zdań najlepsi."],
+	},
+}
+const REV_T_EN := {
+	"calm": {
+		"lo": ["I do not like to complain, but this stay was well below expectations."],
+		"mid": ["Perfectly fine stay. No complaints, no raves.", "Everything worked and the staff were polite. A solid three."],
+		"hi": ["A calm, pleasant stay. Recommended.", "No surprises, friendly staff. Thank you."],
+		"top": ["Faultless stay. Thanks to the whole team.", "One of the better front desks I have dealt with."],
+	},
+	"fussy": {
+		"lo": ["Too many small slips to ignore. For this price I expect polish.", "I have a list of notes, and I hope someone reads it."],
+		"mid": ["Mostly fine, but a few details bothered me. I checked the bill twice.", "Has potential. A bit more care with the details would lift it."],
+		"hi": ["I went looking for flaws and found almost none.", "Checked the room and the bill carefully. All correct, which is rare."],
+		"top": ["I looked hard for something to criticise and could not find it.", "Fully professional. The bill was right to the last zloty."],
+	},
+	"liar": {
+		"lo": ["Staff did not listen to what I said. Disappointing.", "Felt treated like a suspect. Will not return."],
+		"mid": ["Quite okay, though a few things could have gone differently.", "Decent hotel, slightly stiff reception."],
+		"hi": ["Nice stay, friendly crew.", "Recommended, especially the location."],
+		"top": ["Great hotel, great team! I mean it.", "Fantastic, this is how hotels should be run."],
+	},
+	"forget": {
+		"lo": ["Got lost in the formalities and nobody helped me find my way."],
+		"mid": ["Seemed fine, though I barely remember. Probably a good sign.", "Lovely room, helpful desk. Now where did I put that key?"],
+		"hi": ["Wonderful staff, they sorted out everything I had forgotten.", "Thank you for your patience, I needed it!"],
+		"top": ["They helped with everything I forgot. Fantastic!", "The desk even remembered things I did not. Thank you!"],
+	},
+	"fiery": {
+		"lo": ["OUTRAGEOUS. I left furious and I will not hide it.", "Guests should not be treated like this. Never again."],
+		"mid": ["Tense start, calmer finish. Nothing special in the end.", "I raised my voice a couple of times and the staff held up. Average."],
+		"hi": ["I got angry first, then had to admit the staff were great.", "I have a short fuse, but they handled it. Recommended!"],
+		"top": ["Wow! Walked in angry, walked out delighted.", "A rough day and the desk saved it. The best, no question."],
+	},
+}
+# tagi z przebiegiem rozmowy: tag -> [dobry PL, dobry EN, zły PL, zły EN] (każde to tablica wariantów)
+const TAGS2 := {
+	"wrong": [
+		["Z rachunkiem byłem pewien swego, ale okazało się, że to ja się pomyliłem. Recepcja wyjaśniła to kulturalnie.", "Trochę mi głupio, bo reklamacja była nietrafiona. Dziękuję za cierpliwość.", "Zła pamięć, dobry rachunek. Obsługa uprzejmie to sprostowała.", "Polityka hotelu dotycząca dodatkowych opłat jest dość restrykcyjna, ale zasady były jasne i wyjaśnione bez nerwów."],
+		["I was sure about the bill but it turns out I was wrong. The desk explained it politely.", "A bit embarrassing, my complaint was off the mark. Thank you for your patience.", "My memory, their correct bill. The staff set it straight kindly.", "The hotel's policy on extra charges is quite strict, but the rules were clear and explained calmly."],
+		["Do dziś uważam, że obciążenie było nie na miejscu. Zasady zasadami, a gość został z niesmakiem.", "Rachunek zawierał pozycję, której nie uznaję. Recepcja się nie ugięła.", "Obciążono mnie za coś, z czym się nie zgadzam. Zostaje niesmak."],
+		["I still think the charge was uncalled for. Rules are rules, but I left with a bad taste.", "The bill had an item I do not accept. The desk would not budge.", "Charged for something I disagree with. It leaves a sour taste."],
+	],
+	"strict": [
+		["Polityka hotelu w sprawie palenia jest dość restrykcyjna, ale uczciwie o niej poinformowano.", "Opłata była zgodna z regulaminem. Szkoda, że o niej nie pamiętałem, ale recepcja zachowała się taktownie.", "Zasady rygorystyczne, obsługa spokojna. Wyciągnąłem wnioski."],
+		["The smoking policy is rather strict, but it was clearly communicated.", "The fee followed the rules. My fault for forgetting, but the desk was tactful about it.", "Strict rules, calm staff. Lesson learned."],
+		["Za wysokie kary i zbyt rygorystyczne zasady. Zniechęca do powrotu.", "Obciążenie opłatą uważam za przesadzone.", "Regulamin jak z koszar."],
+		["Fines too high and the rules too strict. Puts me off coming back.", "I find the extra charge excessive.", "A rulebook like a barracks."],
+	],
+	"comm": [
+		["Recepcja komunikatywna i elastyczna, poszli nam na rękę.", "Dobra komunikacja z recepcją, sprawa załatwiona od ręki.", "Miła niespodzianka: recepcjonista wysłuchał i znalazł rozwiązanie."],
+		["Communicative, flexible reception, they met us halfway.", "Good communication with the desk, sorted on the spot.", "Pleasant surprise: the receptionist listened and found a solution."],
+		["Z recepcją trudno było się dogadać.", "Rozmowa z recepcją nic nie dała. Brakowało dobrej woli.", "Brak elastyczności po stronie recepcji."],
+		["Hard to get through to the desk.", "Talking to reception led nowhere. No goodwill.", "No flexibility on the front desk's side."],
+	],
+}
 # tag: [poz PL, poz EN, neg PL, neg EN]
 const TAGS := {
 	"wait": ["Bez kolejek, od razu obsłużony.", "Quick check-in, no waiting.", "Strasznie długo czekałem na recepcji.", "I waited far too long at the front desk."],
@@ -78,7 +164,7 @@ const TAGS := {
 	"upgrade": ["Dostaliśmy upgrade – miła niespodzianka!", "We got a free upgrade – lovely surprise!", "Obiecany pokój nie był dostępny.", "The promised room was not available."],
 	"rude": ["Recepcjonista bardzo uprzejmy.", "The receptionist was very polite.", "Recepcjonista był opryskliwy.", "The receptionist was rude."],
 	"secure": ["Czuliśmy się bezpiecznie.", "Felt safe at this hotel.", "Wpuszczają byle kogo, czułem się niepewnie.", "Felt unsafe, anybody seems to get in."],
-	"fair": ["Sprawiedliwie potraktowano reklamację.", "My complaint was handled fairly.", "Reklamację zbyto machnięciem ręki.", "My complaint was brushed off."],
+	"fair": ["Recepcja komunikatywna, wszystko wyjaśnione na miejscu.", "Communicative reception, everything was explained on the spot.", "Sprawę zbyto machnięciem ręki.", "My concern was brushed off."],
 	"refund": ["Szybki zwrot i przeprosiny.", "Quick refund and an apology.", "Nikt nie chciał słuchać o zwrocie.", "Nobody wanted to hear about a refund."],
 	"privacy": ["Dyskrecja i profesjonalizm na plus.", "Discretion and professionalism – big plus.", "Zero dyskrecji.", "Zero discretion."],
 	"kind": ["Recepcja zrobiła więcej niż musiała – dziękujemy!", "The desk went above and beyond – thank you!", "Zero empatii.", "Zero empathy."],

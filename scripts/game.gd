@@ -1060,15 +1060,34 @@ func _pay(e: Dictionary, m: String) -> void:
 func review(e: Dictionary, sat: float, tags: Array) -> Dictionary:
 	var g: Dictionary = e.g
 	var pl: bool = g.nat == "PL"
+	var temp: String = g.get("temp", "calm")
 	var L: Dictionary = D.REV["pl" if pl else "en"]
-	var score := clampi(int(round(sat + U.rnd(-0.6, 0.6))), 1, 10)
+	# rozrzut zależny od temperamentu: wybuchowi i drobiazgowi skaczą po skali, spokojni trzymają się środka
+	var spread: float = {"calm": 0.5, "fussy": 0.9, "liar": 0.9, "forget": 0.8, "fiery": 1.6}.get(temp, 0.6)
+	var bias: float = {"calm": 0.2, "fussy": -0.4, "liar": 0.0, "forget": 0.1, "fiery": 0.0}.get(temp, 0.0)
+	var swing := 0.0
+	if temp == "fiery": swing = 0.5 if sat >= 6.0 else -0.5
+	var score := clampi(int(round(sat + bias + swing + U.rnd(-spread, spread))), 1, 10)
 	var b := "lo" if score <= 3 else ("mid" if score <= 6 else ("hi" if score <= 8 else "top"))
-	var t: String = U.pick(L[b])
-	var tg: Array = tags.filter(func(x): return D.TAGS.has(x))
+	var t: String
+	var TP: Dictionary = (D.REV_T if pl else D.REV_T_EN).get(temp, {})
+	if TP.has(b) and randf() < 0.65: t = U.pick(TP[b])
+	else: t = U.pick(L[b])
+	var tg: Array = tags.filter(func(x): return D.TAGS.has(x) or D.TAGS2.has(x))
 	if tg.size() > 0:
-		var T: Array = D.TAGS[U.pick(tg)]
-		var s: String = T[0 if pl else 1] if score >= 6 else T[2 if pl else 3]
+		# tagi z przebiegiem rozmowy (pomyłka gościa, zasady) mają pierwszeństwo
+		var pri: Array = tg.filter(func(x): return D.TAGS2.has(x))
+		var tk: String = U.pick(pri) if not pri.is_empty() else U.pick(tg)
+		var s: String
+		if D.TAGS2.has(tk):
+			var T2: Array = D.TAGS2[tk]
+			var pos: bool = score >= 6
+			s = U.pick(T2[(0 if pos else 2) + (0 if pl else 1)])
+		else:
+			var T: Array = D.TAGS[tk]
+			s = T[0 if pl else 1] if score >= 6 else T[2 if pl else 3]
 		if s != "": t += " " + s
+	if pl: t = Talk.gfix(t, g.get("fem", false))
 	S.rs += score
 	S.rn += 1.0
 	var r := {"score": score, "text": t, "name": "%s %s." % [g.first, (g.sur as String).substr(0, 1)], "flag": g.flag, "site": U.pick(["Booking.com", "Google", "TripAdvisor", "Expedia"]), "day": S.day}
@@ -1126,10 +1145,29 @@ func end(e: Dictionary, o: Dictionary) -> void:
 			if rv2 != 0 and k != "":
 				lines.append({"t": "Relacja z %s: %s%d" % [nm(k), "▲ +" if rv2 > 0 else "▼ ", rv2], "cls": "pos" if rv2 > 0 else "neg"})
 	if rev != 0.0: lines.append({"t": "Przychód dodatkowy: %s%s" % ["+" if rev > 0 else "", U.zl(rev)], "cls": "pos" if rev > 0 else "neg"})
-	if jol != 0.0: lines.append({"t": "%s: %s%d pkt" % [nm("jol_short"), "▲ +" if jol > 0 else "▼ ", int(jol)], "cls": "pos" if jol > 0 else "neg"})
+	if jol != 0.0:
+		var why := jol_why(o, jol, rev, sat, tags)
+		lines.append({"t": "%s: %s%d pkt%s" % [nm("jol_short"), "▲ +" if jol > 0 else "▼ ", int(jol), (" (" + why + ")") if why != "" else ""], "cls": "pos" if jol > 0 else "neg"})
 	changed.emit()
 	modal({"title": "Wynik rozmowy", "text": o.txt, "lines": lines, "review": rv if not o.get("no_review", false) else null, "no_rv_note": o.get("no_review", false),
 		"buttons": [{"label": "Następny gość ▶", "cb": next_guest, "cls": "gold", "id": "next"}]})
+
+# krótkie uzasadnienie zmiany punktów u Jolanty: z pola why, a gdy go brak, z danych wyniku
+func jol_why(o: Dictionary, jol: float, rev: float, sat: float, tags: Array) -> String:
+	if o.has("why"): return str(o.why)
+	var w: Array = []
+	if jol > 0:
+		if rev > 0: w.append("dodatkowy przychód dla hotelu")
+		if sat >= 8.0: w.append("zadowolony gość")
+		if tags.has("recog") or tags.has("upgrade"): w.append("dobra sprzedaż lub upgrade")
+		if w.is_empty(): w.append("sprawa załatwiona po jej myśli")
+	else:
+		if o.get("err", false): w.append("błąd w rozliczeniu lub reklamacja")
+		if rev < 0 or int(o.get("waive", 0)) > 0: w.append("utracony przychód")
+		if sat <= 4.0: w.append("niezadowolony gość i zła opinia")
+		if tags.has("rude"): w.append("opryskliwa obsługa")
+		if w.is_empty(): w.append("decyzja niezgodna z jej oczekiwaniami")
+	return ", ".join(w)
 
 func sell_rooms(type: String, qty: int, nights: int, rate: int, name: String, wallet: String, norev: bool = false) -> int:
 	var n := 0
