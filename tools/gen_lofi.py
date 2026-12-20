@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generator pętli lo-fi do lobby („Passport, please!”).
 
-Renderuje deterministycznie (seed) 16 taktów w tempie 74 BPM: Rhodes, bas, perkusja
-z lekkim swingiem, rzadka melodia z echem, pogłos, trzask winylu i chwianie taśmy.
+Renderuje deterministycznie (seed) 16 taktów w tempie 58 BPM: miękkie, powoli narastające pady
+zamiast uderzeń akordów, cichy bas, ledwo słyszalna perkusja, rzadka melodia z echem, pogłos,
+trzask winylu i chwianie taśmy.
 Wszystko liczone cyklicznie, więc pętla zamyka się bez kliknięcia.
 
 Użycie:  python3 tools/gen_lofi.py [wyjście.ogg]
@@ -17,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 SR = 44100
-BPM = 74
+BPM = 58
 BEAT = 60.0 / BPM
 SWING = 0.12                      # przesunięcie ósemek "i" w jednostkach ćwierćnuty
 SEED = 7
@@ -87,23 +88,35 @@ def env_ar(t, dur, attack, decay, rel):
 
 
 # ---------------------------------------------------------------- instrumenty
-def rhodes(freq, dur, vel=1.0, bright=1.0):
+def rhodes(freq, dur, vel=1.0, bright=1.0, attack=0.006):
     n = int((dur + 0.7) * SR)
     t = np.arange(n) / SR
     idx = (1.1 + 1.4 * vel * bright) * np.exp(-t * 3.2)
     tone = np.sin(2 * np.pi * freq * t + idx * np.sin(2 * np.pi * freq * t))
     bell = 0.22 * vel * bright * np.sin(2 * np.pi * freq * 14 * t) * np.exp(-t * 14)
     sub = 0.25 * np.sin(2 * np.pi * freq * 0.5 * t) * np.exp(-t * 2.0)
-    sig = (tone + bell + sub) * env_ar(t, dur, 0.006, 1.5 + freq / 600.0, 9.0)
+    sig = (tone + bell + sub) * env_ar(t, dur, attack, 1.5 + freq / 600.0, 9.0)
     return sig * vel * 0.5
+
+
+def pad(freq, dur, vel=1.0):
+    """Miękki pad: trzy lekko rozstrojone sinusy z podkreśleniem oktawy, atak ~1 s, długie wybrzmienie."""
+    n = int((dur + 2.0) * SR)
+    t = np.arange(n) / SR
+    sig = np.zeros(n)
+    for det, a in ((0.0, 1.0), (0.0035, 0.7), (-0.003, 0.7)):
+        f = freq * (1 + det)
+        sig += a * (np.sin(2 * np.pi * f * t) + 0.22 * np.sin(2 * np.pi * 2 * f * t))
+    env = np.minimum(t / 1.0, 1.0) * np.where(t < dur, 1.0, np.exp(-(t - dur) * 2.4))
+    return sig * env * vel * 0.09
 
 
 def bass(freq, dur, vel=1.0):
     n = int((dur + 0.3) * SR)
     t = np.arange(n) / SR
     sig = np.sin(2 * np.pi * freq * t) + 0.3 * np.sin(2 * np.pi * freq * 2 * t)
-    sig = np.tanh(sig * 1.4) * env_ar(t, dur, 0.01, 1.3, 14.0)
-    return sig * vel * 0.55
+    sig = np.tanh(sig * 1.2) * env_ar(t, dur, 0.06, 0.9, 6.0)
+    return sig * vel * 0.45
 
 
 def kick(vel=1.0):
@@ -136,13 +149,13 @@ def vinyl():
         for _ in range(int(N / SR * 7)):                # drobne trzaski
             p = rng.integers(0, N)
             L = rng.integers(20, 90)
-            click = rng.normal(0, 1, L) * np.exp(-np.arange(L) / (L / 4.0)) * rng.uniform(0.004, 0.02)
+            click = rng.normal(0, 1, L) * np.exp(-np.arange(L) / (L / 4.0)) * rng.uniform(0.003, 0.012)
             idx = (p + np.arange(L)) % N
             out[ch, idx] += click
         for _ in range(int(N / SR * 0.35)):             # rzadkie głośniejsze
             p = rng.integers(0, N)
             L = rng.integers(60, 200)
-            click = rng.normal(0, 1, L) * np.exp(-np.arange(L) / (L / 5.0)) * rng.uniform(0.03, 0.07)
+            click = rng.normal(0, 1, L) * np.exp(-np.arange(L) / (L / 5.0)) * rng.uniform(0.015, 0.035)
             idx = (p + np.arange(L)) % N
             out[ch, idx] += click
     return out
@@ -193,65 +206,43 @@ def render():
     chord_starts = []
     for ci, (name, broot, voic, blen) in enumerate(CHORDS):
         chord_starts.append((beat0, blen, voic))
-        # Rhodes: akord na jedynce (lekko po czasie, rozłożony od dołu) + akcent na "i" dwójki
-        hits = [(0.0, 1.0, 2.2)]
-        if blen >= 4:
-            if rng.random() < 0.75:
-                hits.append((swung(2.5), 0.62, 1.1))
-            if rng.random() < 0.35:
-                hits.append((swung(3.5), 0.5, 0.8))
-        else:
-            if rng.random() < 0.6:
-                hits.append((swung(1.5), 0.55, 0.8))
-        for off, vel, dur in hits:
-            for k, m in enumerate(voic):
-                st = tpos(beat0 + off, 0.006) + int((0.011 * k + rng.uniform(0, 0.008)) * SR)
-                pan = (m - 62) / 40.0
-                add(keys, st, rhodes(mtof(m), dur * BEAT * 1.15, vel * rng.uniform(0.85, 1.0)), pan)
-        # bas
-        add(bs, tpos(beat0, 0.005), bass(mtof(broot), 1.7 * BEAT, 1.0))
-        if blen >= 4:
-            if rng.random() < 0.8:
-                add(bs, tpos(swung(beat0 + 2.5), 0.006), bass(mtof(broot + (7 if rng.random() < 0.5 else 12)), 0.7 * BEAT, 0.7))
-            if rng.random() < 0.3:
-                add(bs, tpos(beat0 + 3.5, 0.006), bass(mtof(broot + 7), 0.4 * BEAT, 0.55))
+        # akord jako pad: wchodzi powoli, bez uderzenia, zlewa się z następnym
+        for k, m in enumerate(voic):
+            st = tpos(beat0, 0.0) + int(rng.uniform(0, 0.25) * SR)
+            add(keys, st, pad(mtof(m), blen * BEAT * 1.02, rng.uniform(0.85, 1.0)), (m - 62) / 40.0)
+        # bas: jedna miękka nuta na akord, czasem cichy dodatek
+        add(bs, tpos(beat0, 0.0) + int(0.05 * SR), bass(mtof(broot), 2.6 * BEAT, 1.0))
+        if blen >= 4 and rng.random() < 0.25:
+            add(bs, tpos(swung(beat0 + 2.5), 0.01), bass(mtof(broot + 7), 0.9 * BEAT, 0.5))
         beat0 += blen
 
-    # perkusja (takt po takcie)
+    # perkusja: ledwo słyszalna, szczotki i cichy kick
     nbars = int(TOTAL_BEATS // 4)
     for b in range(nbars):
         o = b * 4.0
-        add(drums, tpos(o, 0.004), kick(1.0), 0.0)
-        if rng.random() < 0.85:
-            add(drums, tpos(swung(o + 2.5), 0.006), kick(0.8), 0.0)
-        if rng.random() < 0.3:
-            add(drums, tpos(o + 3.75, 0.006), kick(0.55), 0.0)
-        for sb in (1.0, 3.0):
-            add(snr, tpos(o + sb + 0.045, 0.006), snare(rng.uniform(0.85, 1.0)), 0.05)
+        add(drums, tpos(o, 0.006), kick(0.45), 0.0)
         if rng.random() < 0.4:
-            add(snr, tpos(swung(o + 3.5) + 0.02, 0.006), snare(0.28), 0.05)   # ghost note
+            add(drums, tpos(swung(o + 2.5), 0.008), kick(0.28), 0.0)
+        for sb in (1.0, 3.0):
+            add(snr, tpos(o + sb + 0.05, 0.008), snare(rng.uniform(0.25, 0.35)), 0.05)
         for e in range(8):
-            pos = swung(o + e * 0.5)
-            if rng.random() < 0.12:
+            if rng.random() < 0.2:
                 continue
-            v = (1.0 if e % 2 == 0 else 0.55) * rng.uniform(0.75, 1.0)
-            if e == 7 and b % 4 == 3:
-                add(drums, tpos(pos, 0.005), hat(0.9, True), 0.3)
-            else:
-                add(drums, tpos(pos, 0.005), hat(v), 0.3)
+            v = (0.8 if e % 2 == 0 else 0.45) * rng.uniform(0.7, 1.0)
+            add(drums, tpos(swung(o + e * 0.5), 0.007), hat(v * 0.55), 0.3)
 
     # melodia: rzadkie nuty z tonów akordu piętro wyżej, losowy spacer
     pool_last = None
     for (b0, blen, voic) in chord_starts:
-        if blen < 4 or rng.random() < 0.35:
+        if blen < 4 or rng.random() < 0.5:
             continue
         pool = sorted({m + 12 for m in voic} | {m + 24 for m in voic if m + 24 <= 84})
         pool = [m for m in pool if 69 <= m <= 84]
         idx = rng.integers(0, len(pool)) if pool_last is None else int(np.argmin([abs(m - pool_last) for m in pool]))
-        for off in sorted(rng.choice([0.5, 1.5, 2.0, 2.5, 3.0, 3.5], size=rng.integers(1, 4), replace=False)):
+        for off in sorted(rng.choice([0.5, 1.5, 2.0, 2.5, 3.0, 3.5], size=rng.integers(1, 3), replace=False)):
             idx = int(np.clip(idx + rng.choice([-2, -1, 0, 1, 2]), 0, len(pool) - 1))
             pool_last = pool[idx]
-            add(mel, tpos(swung(b0 + off), 0.008), rhodes(mtof(pool_last), 0.9 * BEAT, rng.uniform(0.55, 0.8), 1.2), 0.25)
+            add(mel, tpos(swung(b0 + off), 0.008), rhodes(mtof(pool_last), 1.1 * BEAT, rng.uniform(0.3, 0.45), 0.5, attack=0.04), 0.25)
 
     # echo melodii (3/8 nuty, cyklicznie)
     dly = int(round(BEAT * 1.5 * SR))
@@ -261,7 +252,7 @@ def render():
 
     # rhodes z tremolo
     k_trem = max(1, round(4.6 * N / SR))
-    trem = 1.0 + 0.13 * np.sin(2 * np.pi * k_trem * np.arange(N) / N)
+    trem = 1.0 + 0.05 * np.sin(2 * np.pi * k_trem * np.arange(N) / N)
     keys *= trem
 
     # pogłos
@@ -269,15 +260,15 @@ def render():
     send = keys * 0.8 + echo * 0.9 + snr * 0.5
     wet = circ_conv(send, ir)
 
-    mix = keys * 0.8 + echo * 0.8 + bs * 1.0 + drums * 1.5 + snr * 1.3 + wet * 0.6
-    mix = filt_stereo(mix, lo=5800, hi=45, order=2)
+    mix = keys * 1.0 + echo * 0.7 + bs * 0.8 + drums * 0.9 + snr * 0.6 + wet * 0.9
+    mix = filt_stereo(mix, lo=3600, hi=50, order=2)
     mix = tape_wobble(mix)
-    mix = compress(mix, thr=0.10, ratio=3.5)
+    mix = compress(mix, thr=0.08, ratio=3.0)
     mix = np.tanh(mix * 1.4) / 1.4
     mix += vinyl()
-    mix = filt_stereo(mix, lo=9000, order=2)
+    mix = filt_stereo(mix, lo=7000, order=2)
     peak = np.abs(mix).max()
-    return mix * (0.89 / peak)
+    return mix * (0.55 / peak)
 
 
 def compress(x, thr=0.1, ratio=3.0):

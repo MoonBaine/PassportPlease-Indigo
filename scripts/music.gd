@@ -7,13 +7,13 @@ extends Node
 const DIR := "res://audio/music"
 const BUS := "Music"
 const SETTINGS := "user://settings.cfg"
-const BASE_DB := -9.0
+const BASE_DB := -15.0
 # klucze pory doby: godzina -> [filtr dolnoprzepustowy Hz, korekta głośności dB]; 24 = to samo co 0
 const DAY_KEYS := [[0.0, 2600.0, -5.0], [6.0, 2600.0, -5.0], [9.0, 9000.0, 0.0],
 		[17.0, 9000.0, 0.0], [21.0, 3600.0, -2.5], [24.0, 2600.0, -5.0]]
 
 var enabled := true
-var volume := 0.6                # 0..1
+var volume := 0.5                # 0..1
 var active := false              # false w headless / botach
 
 var player: AudioStreamPlayer
@@ -91,7 +91,7 @@ func _load_settings() -> void:
 	var c := ConfigFile.new()
 	if c.load(SETTINGS) == OK:
 		enabled = bool(c.get_value("audio", "music_on", true))
-		volume = clampf(float(c.get_value("audio", "music_vol", 0.6)), 0.0, 1.0)
+		volume = clampf(float(c.get_value("audio", "music_vol", 0.5)), 0.0, 1.0)
 
 func _save_settings() -> void:
 	var c := ConfigFile.new()
