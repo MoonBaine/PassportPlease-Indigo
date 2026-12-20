@@ -525,7 +525,7 @@ func start_day() -> void:
 	var enc_n := 0
 	for r in deps:
 		var o: Dictionary = r.occ
-		o.leave_at = U.ri(470, 680)
+		o.leave_at = 840 if o.get("late_deal", false) else U.ri(470, 680)
 		o.enc = false
 		if o.corp or o.long or o.ghost: continue
 		if o.unpaid or (enc_n < 3 and randf() < 0.45):
@@ -537,7 +537,7 @@ func start_day() -> void:
 	var late_n := 0
 	for r in deps:
 		var o2: Dictionary = r.occ
-		if o2.enc or o2.corp or o2.long or o2.ghost or late_n >= 3: continue
+		if o2.enc or o2.corp or o2.long or o2.ghost or late_n >= 3 or o2.get("late_deal", false): continue
 		if randf() < 0.3:
 			o2.leave_at = 720
 			late_n += 1
@@ -1119,6 +1119,12 @@ func end(e: Dictionary, o: Dictionary) -> void:
 	if jol >= 3: toast(U.pick(D.JOLQ.pos))
 	elif jol <= -3: toast("%s: „Za TO dostaje Pan podwyżkę, panie %s?”" % [nm("jol_short"), nm("me_voc")] if S.raised else U.pick(D.JOLQ.neg))
 	var lines: Array = []
+	for nt in e.get("notes", []): lines.append({"t": str(nt), "cls": "pos"})
+	if o.has("rel"):
+		for k in o.rel:
+			var rv2: int = int(o.rel[k])
+			if rv2 != 0 and k != "":
+				lines.append({"t": "Relacja z %s: %s%d" % [nm(k), "▲ +" if rv2 > 0 else "▼ ", rv2], "cls": "pos" if rv2 > 0 else "neg"})
 	if rev != 0.0: lines.append({"t": "Przychód dodatkowy: %s%s" % ["+" if rev > 0 else "", U.zl(rev)], "cls": "pos" if rev > 0 else "neg"})
 	if jol != 0.0: lines.append({"t": "%s: %s%d pkt" % [nm("jol_short"), "▲ +" if jol > 0 else "▼ ", int(jol)], "cls": "pos" if jol > 0 else "neg"})
 	changed.emit()

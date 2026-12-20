@@ -510,17 +510,24 @@ static func signup(e: Dictionary, kind: String) -> void:
 		G.S.signups += 1
 		G.S.rel.boz = clampi(G.S.rel.boz + 1, -10, 10)
 		if G.S.boz.alert > 0: G.S.boz.alert -= 1
+		var nts: Array = e.get("notes", [])
+		nts.append("Nowy członek klubu IHG: zapis liczy się do planu (łącznie %d)." % G.S.signups)
+		nts.append("%s: relacja ▲ +1%s." % [G.nm("boz"), ", alert obniżony" if G.S.boz.alert >= 0 else ""])
+		e["notes"] = nts
+		G.toast("Zapis do klubu: %s ▲ +1 (relacja), zapis zaliczony do planu." % G.nm("boz"))
 		if up:
 			var nt := next_type(e.type)
 			e.type = nt
 			e.room = null
 			e.signup_up = true
 			e.sat += 1.0
+			e.notes.append("Upgrade do kategorii %s w zamian za zapis (bez wpływu na wynik %s)." % [D.TYPES[nt].n, G.nm("jol_short")])
 			G.say("„Dobrze, zapisuję się, skoro dostanę lepszy pokój!” (nowy członek Club, %s kiwa głową z aprobatą; upgrade za zapis nie obciąża Jolanty)" % G.nm("boz"))
 		elif early:
 			e.early_fee = false
 			e.early_fee_asked = true
 			e.early_deal = "signup"
+			e.notes.append("Wczesny check-in w zamian za zapis (bez opłaty 100 zł).")
 			if not G.free_rooms(e.type).is_empty():
 				e.sat += 0.5
 				G.say("„Wczesny check-in za zapis? Dawaj!” (nowy członek Club; czysty pokój jest, możesz zameldować od razu)")
@@ -529,6 +536,7 @@ static func signup(e: Dictionary, kind: String) -> void:
 		elif late:
 			e.late_deal = true
 			e.sat += 0.6
+			e.notes.append("Późne wymeldowanie do 14:00 zapisane w pokoju (sprzątanie ruszy później, gość zadowolony).")
 			G.say("„Późne wymeldowanie do 14:00 w zamian za zapis? Jestem za!” (nowy członek Club; pokój zostanie zajęty do 14:00, więc wymaga to dopilnowania sprzątania)")
 		else:
 			G.say("„No dobrze, zapisz mnie. Niech będzie.” (nowy członek Club, %s będzie zadowolona)" % G.nm("boz"))
@@ -914,7 +922,7 @@ static func check_in(e: Dictionary) -> void:
 		jol += 3
 		txt.append("Gość przeniesiony z innego hotelu do nas: %s zaznacza to w raporcie." % G.nm("jol_short"))
 	var corp: bool = e.get("res") != null and e.res.corp
-	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": maxi(rate * e.nights - int(tr.get("paid", 0)), 0) if unpaid else 0, "trust": not tr.is_empty() and not runner, "runner": runner, "dep": int(tr.get("paid", 0)), "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights, "leave_at": 840 if e.get("late_deal", false) else U.ri(470, 680), "board": e.res.get("board", "RO") if e.get("res") != null else "RO", "pax": e.res.get("pax", 1) if e.get("res") != null else 1, "silent_joiner": e.get("res") != null and e.res.get("pax", 1) == 1 and randf() < 0.2, "inv_missed": e.get("res") != null and e.res.get("inv", false) and not e.res.get("inv_note", false) and not e.get("asked_inv", false)})
+	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": maxi(rate * e.nights - int(tr.get("paid", 0)), 0) if unpaid else 0, "trust": not tr.is_empty() and not runner, "runner": runner, "dep": int(tr.get("paid", 0)), "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights, "leave_at": 840 if e.get("late_deal", false) else U.ri(470, 680), "late_deal": e.get("late_deal", false), "board": e.res.get("board", "RO") if e.get("res") != null else "RO", "pax": e.res.get("pax", 1) if e.get("res") != null else 1, "silent_joiner": e.get("res") != null and e.res.get("pax", 1) == 1 and randf() < 0.2, "inv_missed": e.get("res") != null and e.res.get("inv", false) and not e.res.get("inv_note", false) and not e.get("asked_inv", false)})
 	rm.occ = occ
 	if e.get("res") != null: e.res.status = "arrived"
 	if D.TYPES[rm.type].tier >= 3: G.S.today.premium += 1
