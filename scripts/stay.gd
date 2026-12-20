@@ -195,6 +195,16 @@ static func build_walkin(it: Dictionary = {}) -> Dictionary:
 	e.open = U.r10(e.W * 0.8)
 	e.deal = false
 	nego_init(e, type)
+	# styl targowania: „quit” (od razu dziękuje, jeśli cena choć trochę ponad jego), „booking” (zna cenę z Bookingu), „easy” (bierze, co dostanie)
+	var w8: Array = {"budget": [0.35, 0.4, 0.25], "mid": [0.12, 0.5, 0.38], "rich": [0.05, 0.2, 0.75]}[wallet]
+	var rs := randf()
+	e.nstyle = "quit" if rs < w8[0] else ("booking" if rs < w8[0] + w8[1] else "easy")
+	if e.nstyle == "quit":
+		e.W = U.r10(G.rack(type) * U.rnd(0.6, 0.82))
+		e.open = U.r10(e.W * 0.8)
+		e.nego.pat = 1
+		e.hint += " Zerka na cennik z miną kogoś, kto liczy każdą złotówkę."
+	e.anchor = U.r10(e.W * U.rnd(0.9, 1.0))
 	e.tier = -1
 	e.tier_known = false
 	if randf() < 0.3:
@@ -202,6 +212,7 @@ static func build_walkin(it: Dictionary = {}) -> Dictionary:
 		e.tier_known = randf() < 0.25
 	apply_issue(e, "none" if randf() > 0.14 else U.pick(["expired", "underage", "forged", "nodoc", "photo_missing"]))
 	e.say = Talk.walkin(g, D.TYPES[type].n, e.nights)
+	if e.nstyle == "booking": e.say += " „Na Bookingu widziałem%s taki pokój za %s za noc.”" % ["am" if g.fem else "", U.zl(e.anchor)]
 	setup(e)
 	return e
 
@@ -424,7 +435,9 @@ static func menu(e: Dictionary) -> Array:
 		m.append({"label": "Zaproponuj wycieczkę lub transfer (prowizja dla Ciebie)%s" % st(e.get("asked_tour", false), e.get("tour_yes", false)), "cls": "", "dis": e.get("asked_tour", false), "cb": func(): offer_tour(e)})
 	m.append({"label": ("Pokój: %s (zmień)" % e.room.id) if e.get("room") != null else "Wybierz pokój", "cls": "", "cb": func(): pick_room(e)})
 	m.append({"label": "Zaproponuj pokój wyższej kategorii%s" % st(e.get("asked_up", false), e.get("upsold", false)), "cls": "", "dis": e.get("asked_up", false), "cb": func(): upsell_room(e)})
-	if not (e.get("res") != null and e.res.get("board", "RO") == "BB"):   # przy BB śniadanie jest w cenie, nie ma czego sprzedawać
+	if e.kind == "walkin" and e.nego != null and not e.get("deal", false):
+		m.append({"label": "Zaproponuj śniadanie w cenie pokoju (BB)%s" % (" ✓" if e.get("bf_incl", false) else ""), "cls": "", "dis": e.get("bf_incl", false), "cb": func(): offer_bb(e)})
+	if not (e.get("res") != null and e.res.get("board", "RO") == "BB") and not e.get("bf_incl", false):   # przy BB śniadanie jest w cenie, nie ma czego sprzedawać
 		m.append({"label": "Zaproponuj śniadania%s" % st(e.get("asked_bf", false), int(e.get("breakfast", 0)) > 0), "cls": "", "dis": e.get("asked_bf", false), "cb": func(): upsell_bf(e)})
 	var due := due_amt(e)
 	if due > 0 and not e.get("paid", false):
@@ -644,14 +657,26 @@ static func propose(e: Dictionary, p: int) -> void:
 		accept_deal(e, p)
 		return
 	var ratio: float = float(p) / W
+	var style: String = e.get("nstyle", "easy")
+	if style == "quit" and ratio > 1.1:
+		G.end(e, {"txt": "Gość spojrzał na cenę, powiedział „dziękuję, to nie dla mnie” i wyszedł bez targowania. Pokój zostanie pusty.", "sat": 5, "tags": ["price"], "jol": 0, "no_review": true})
+		return
+	if style == "easy" and ratio <= 1.1:
+		accept_deal(e, p)
+		return
 	n.pat -= 2 if ratio > 1.25 else 1
 	if n.pat <= 0:
 		G.end(e, {"txt": "Gość stracił cierpliwość do targowania się i poszedł szukać taniej. Nic się nie stało, ale pokój zostanie pusty.", "sat": 5, "tags": ["price"], "jol": 0, "no_review": true})
 		return
 	if ratio > 1.25:
-		G.say("„%s?! To śmieszne. Proszę nie żartować.” (zostało mu cierpliwości: %d)" % [U.zl(p), n.pat])
+		n.counter = int(e.open)
+		if style == "booking":
+			G.say("„%s?! Na Bookingu mam to za %s. Proszę nie żartować.” (zostało mu cierpliwości: %d)" % [U.zl(p), U.zl(e.anchor), n.pat])
+		else:
+			G.say("„%s?! To śmieszne. Więcej niż %s nie dam.” (zostało mu cierpliwości: %d)" % [U.zl(p), U.zl(n.counter), n.pat])
 		return
 	n.counter = maxi(int(e.open), U.r10(W * U.rnd(0.93, 1.0)))
+	if style == "booking": n.counter = maxi(int(e.open), mini(n.counter, int(e.anchor)))
 	var warm := "bardzo blisko" if ratio < 1.07 else ("blisko" if ratio < 1.15 else "daleko")
 	G.say("„%s? To dużo. Mogę dać %s za noc, ani złotówki więcej.” (%s; cierpliwość: %d)" % [U.zl(p), U.zl(n.counter), warm, n.pat])
 
@@ -711,6 +736,21 @@ static func upsell_room(e: Dictionary) -> void:
 	else:
 		e.sat -= 0.4
 		G.say("„Dziękuję, ale to nie jest dla mnie warte takiej dopłaty.”")
+
+# Walk-in: śniadanie wliczone w cenę podnosi to, ile gość jest skłonny zapłacić za noc.
+static func offer_bb(e: Dictionary) -> void:
+	if e.get("bf_incl", false) or e.get("deal", false): return
+	e.bf_incl = true
+	e.asked_bf = true
+	e.pat -= 4
+	var d: int = {"budget": 20, "mid": 40, "rich": 60}[e.g.wallet]
+	if e.get("nstyle", "easy") == "quit": d = int(d * 0.5)
+	if e.get("nstyle", "easy") == "booking": d += 10
+	e.W += d
+	e.anchor = int(e.anchor) + d
+	e.open = U.r10(e.W * 0.8)
+	e.nego.counter = 0
+	G.say("„Ze śniadaniem w cenie? To już inna rozmowa, wtedy jestem skłonn%s zapłacić trochę więcej.” (cena z BB, zaproponuj swoją kwotę)" % ("a" if e.g.fem else "y"))
 
 static func upsell_bf(e: Dictionary) -> void:
 	if e.get("asked_bf", false):
@@ -922,7 +962,7 @@ static func check_in(e: Dictionary) -> void:
 		jol += 3
 		txt.append("Gość przeniesiony z innego hotelu do nas: %s zaznacza to w raporcie." % G.nm("jol_short"))
 	var corp: bool = e.get("res") != null and e.res.corp
-	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": maxi(rate * e.nights - int(tr.get("paid", 0)), 0) if unpaid else 0, "trust": not tr.is_empty() and not runner, "runner": runner, "dep": int(tr.get("paid", 0)), "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights, "leave_at": 840 if e.get("late_deal", false) else U.ri(470, 680), "late_deal": e.get("late_deal", false), "board": e.res.get("board", "RO") if e.get("res") != null else "RO", "pax": e.res.get("pax", 1) if e.get("res") != null else 1, "silent_joiner": e.get("res") != null and e.res.get("pax", 1) == 1 and randf() < 0.2, "inv_missed": e.get("res") != null and e.res.get("inv", false) and not e.res.get("inv_note", false) and not e.get("asked_inv", false)})
+	var occ: Dictionary = G.mk_occ(e.g, e.nights, rate, {"bad": bad, "unpaid": unpaid, "owed": maxi(rate * e.nights - int(tr.get("paid", 0)), 0) if unpaid else 0, "trust": not tr.is_empty() and not runner, "runner": runner, "dep": int(tr.get("paid", 0)), "tier": tier, "corp": corp, "long": corp, "lux": e.get("lux", false), "biz": e.get("biz", false), "reg": e.res.regular if e.get("res") != null else -1, "nights": e.nights, "leave_at": 840 if e.get("late_deal", false) else U.ri(470, 680), "late_deal": e.get("late_deal", false), "board": e.res.get("board", "RO") if e.get("res") != null else ("BB" if e.get("bf_incl", false) else "RO"), "pax": e.res.get("pax", 1) if e.get("res") != null else 1, "silent_joiner": e.get("res") != null and e.res.get("pax", 1) == 1 and randf() < 0.2, "inv_missed": e.get("res") != null and e.res.get("inv", false) and not e.res.get("inv_note", false) and not e.get("asked_inv", false)})
 	rm.occ = occ
 	if e.get("res") != null: e.res.status = "arrived"
 	if D.TYPES[rm.type].tier >= 3: G.S.today.premium += 1
