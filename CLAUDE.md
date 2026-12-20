@@ -25,6 +25,7 @@ Start: przeczytaj `ROADMAP.md` i `scripts/game.gd`.
 - Tryb testowy (`G.test_mode()`): w przeglądarce dopisz `?test` do adresu, na desktopie `--test`; pokazuje przyciski skrótu do Aktu II na ekranie startowym.
 - Spory i donosy między prawdziwymi gośćmi: `Incidents.noise`, `Incidents.tip` (palenie, zwierzę, dodatkowa osoba, telewizor, balkon) oraz `Hidden.dispute`. Rozmowy z Bożeną, Tadkiem i Jolantą mają opcje zależne od `Crew.tier()`.
 - Hotele partnerskie (`Hotels`) odpowiadają raz na dobę; po odmowie nie można dzwonić ponownie.
+- Muzyka: autoload `Music` (`scripts/music.gd`) gra pętlę z `audio/music/` (domyślnie `lobby_lofi.ogg`; kilka plików = playlista, dowolne .ogg/.mp3/.wav). Szyna „Music” z filtrem dolnoprzepustowym zależy od `S.clock`, pauzy i okien modalnych. W headless i z `--bot` jest wyłączona. Ustawienia (wł./wył., głośność) w `user://settings.cfg`, sterowanie w pasku górnym (`build_music_ctl` w `ui.gd`). Pętlę generuje `python3 tools/gen_lofi.py` (numpy + ffmpeg z libvorbis, deterministyczny seed); po zmianie uruchom import Godota.
 - Wygląd gości: `Looks.make`, rysowanie w `scripts/pixel.gd` (`Px.person`). Wygląd postaci stałych: `Chars.staff_look`.
 
 ## Pułapki GDScriptu

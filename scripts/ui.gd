@@ -346,9 +346,31 @@ func build_top() -> Control:
 	jol_face = FaceView.new(jol_look, 2.5)
 	bar.add_child(jol_face)
 	bar.add_child(btn("Powiadomienia", func(): show_toast_log()))
+	bar.add_child(build_music_ctl())
 	bar.add_child(btn("Pauza", func(): toggle_pause()))
 	bar.add_child(btn("Zamknij dobę", func(): G.close_day(), "gold"))
 	return p
+
+func build_music_ctl() -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	var mb := btn("", func(): pass)
+	mb.custom_minimum_size = Vector2(112, 36)
+	var upd := func(): mb.text = "Muzyka: wł." if Music.enabled else "Muzyka: wył."
+	upd.call()
+	mb.pressed.connect(func(): Music.set_enabled(not Music.enabled); upd.call())
+	hb.add_child(mb)
+	var sl := HSlider.new()
+	sl.min_value = 0.0
+	sl.max_value = 1.0
+	sl.step = 0.05
+	sl.value = Music.volume
+	sl.custom_minimum_size = Vector2(70, 0)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.tooltip_text = "Głośność muzyki"
+	sl.value_changed.connect(func(x): Music.set_volume(x))
+	hb.add_child(sl)
+	return hb
 
 func build_left() -> Control:
 	var vb := VBoxContainer.new()

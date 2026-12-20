@@ -8,6 +8,7 @@ config/features=PackedStringArray("4.8")
 
 [autoload]
 G="*res://scripts/game.gd"
+Music="*res://scripts/music.gd"
 
 [display]
 window/size/viewport_width=1280
