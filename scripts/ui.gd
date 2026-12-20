@@ -578,7 +578,9 @@ func update_actions() -> void:
 	if G.paused: _disable_buttons(actions_box)
 	if G.S.coffee_avail and not E.done and G.S.visitor == null and not G.S.piotr_active and G.modal_open == false:
 		var side := HFlowContainer.new()
-		side.add_child(btn("☕ Wyślij portiera z kawą do %s (%s)" % [G.nm("jol_short"), D.PORTERS[G.S.porter].n], func(): G.coffee_jolanta(), ""))
+		var cb := btn("☕ Wyślij portiera z kawą do %s (%s)" % [G.nm("jol_short"), D.PORTERS[G.S.porter].n], func(): G.coffee_jolanta(), "")
+		if G.porter_busy(): cb.disabled = true
+		side.add_child(cb)
 		actions_box.add_child(side)
 
 # Podpowiedzi kolorem są wyłączone: czerwone są tylko odmowy i wezwanie ochrony, reszta wygląda tak samo.

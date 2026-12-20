@@ -809,6 +809,9 @@ func reg_update(o: Dictionary, rtype: String) -> void:
 
 func coffee_jolanta() -> void:
 	if not S.coffee_avail: return
+	if porter_busy():
+		toast("Portier jest teraz zajęty, kawa musi poczekać.")
+		return
 	S.coffee_avail = false
 	S.last_coffee = S.day
 	var pk: String = S.porter
@@ -822,13 +825,16 @@ func coffee_jolanta() -> void:
 		d = 4.0 if pk == "grz" else (3.0 if pk == "bog" else (2.0 if pk == "pat" else 2.0))
 		t = "%s zaniósł %s kawę. Smakowała. „Panie %s, to było miłe. Wie Pan, kto tu pamięta o ludziach.”" % [pn, nm("jol_short"), nm("me_voc")]
 	elif r < q[0] + q[1]:
-		t = "%s zaniósł kawę. %s wypiła łyk, kiwnęła głową i wróciła do tabletu. Bez efektu." % [pn, nm("jol_short")]
+		t = U.pick(["%s zaniósł kawę. %s wypiła łyk, kiwnęła głową i wróciła do tabletu. Ani słowa, ale też bez grymasu.", "%s postawił kawę na biurku. %s nawet nie podniosła wzroku znad arkusza. Kawa stygnie, nikt nie wie, czy zauważyła gest.", "%s zaniósł kawę. „Dziękuję” padło machinalnie, bez patrzenia. Efekt na razie żaden."]) % [pn, nm("jol_short")]
 	else:
 		d = -3.0
 		t = "%s zaniósł kawę. %s wypiła łyk i odstawiła ją bez słowa. „Kto to parzył?” Cały piętrowy zapach przyszedł z recepcji." % [pn, nm("jol_short")]
 	S.jol = clampf(S.jol + d, -20.0, 100.0)
-	toast(t + ((" (+%d pkt)" % int(d)) if d > 0 else ((" (−%d pkt)" % int(-d)) if d < 0 else "")))
+	var ln: Array = []
+	if d != 0.0: ln.append({"t": "%s: %s%d pkt" % [nm("jol_short"), "▲ +" if d > 0 else "▼ ", int(d)], "cls": "pos" if d > 0 else "neg"})
+	else: ln.append({"t": "%s: bez zmian" % nm("jol_short"), "cls": ""})
 	changed.emit()
+	modal({"title": "Kawa dla Jolanty", "text": t, "lines": ln, "buttons": [{"label": "Wracam do gości ▶", "cb": func(): pass, "cls": "gold", "id": "next"}]})
 
 func coffee_given() -> void:
 	if S.coffee_fee:
