@@ -5,6 +5,7 @@ signal changed
 signal toast_msg(t)
 signal modal_req(d)
 signal modal_hide
+signal guest_arrived(kind)   # gość podszedł do lady (dla dźwięków; UI/Sfx słuchają)
 
 const MAXDAY := 7
 
@@ -949,6 +950,7 @@ func next_guest() -> void:
 	if it.kind in ["checkin", "walkin", "checkout"] and not S.piotr_active and S.visitor == null and S.today.visitors < 2 and randf() < (0.27 if S.act == 2 else 0.17):
 		Chars.spawn_visitor()
 	changed.emit()
+	guest_arrived.emit(it.kind)
 
 func build_enc(it: Dictionary) -> Dictionary:
 	match it.kind:

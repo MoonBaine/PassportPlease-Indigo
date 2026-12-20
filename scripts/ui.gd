@@ -354,7 +354,7 @@ func build_top() -> Control:
 func build_music_ctl() -> Control:
 	# jeden wąski przycisk w pasku; przełącznik i głośność w małym okienku (pasek górny ma mało miejsca)
 	var mb := btn("Muzyka", func(): pass)
-	mb.tooltip_text = "Muzyka w tle: włączanie i głośność"
+	mb.tooltip_text = "Muzyka w tle, dzwonek i efekty"
 	var pop := PopupPanel.new()
 	pop.add_theme_stylebox_override("panel", sb(PANEL, GOLD, 2, 12))
 	var vb := VBoxContainer.new()
@@ -372,6 +372,12 @@ func build_music_ctl() -> Control:
 	sl.value = Music.volume
 	sl.custom_minimum_size = Vector2(210, 24)
 	vb.add_child(sl)
+	var cs := CheckButton.new()
+	cs.text = "Dzwonek i efekty"
+	cs.button_pressed = Sfx.enabled
+	cs.focus_mode = Control.FOCUS_NONE
+	cs.toggled.connect(func(on): Sfx.set_enabled(on))
+	vb.add_child(cs)
 	var dim := func(): mb.modulate = Color.WHITE if Music.enabled else Color(1, 1, 1, 0.5)
 	dim.call()
 	cb.toggled.connect(func(on): Music.set_enabled(on); dim.call())
