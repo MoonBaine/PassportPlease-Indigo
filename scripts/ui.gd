@@ -352,25 +352,37 @@ func build_top() -> Control:
 	return p
 
 func build_music_ctl() -> Control:
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 6)
-	var mb := btn("", func(): pass)
-	mb.custom_minimum_size = Vector2(112, 36)
-	var upd := func(): mb.text = "Muzyka: wł." if Music.enabled else "Muzyka: wył."
-	upd.call()
-	mb.pressed.connect(func(): Music.set_enabled(not Music.enabled); upd.call())
-	hb.add_child(mb)
+	# jeden wąski przycisk w pasku; przełącznik i głośność w małym okienku (pasek górny ma mało miejsca)
+	var mb := btn("Muzyka", func(): pass)
+	mb.tooltip_text = "Muzyka w tle: włączanie i głośność"
+	var pop := PopupPanel.new()
+	pop.add_theme_stylebox_override("panel", sb(PANEL, GOLD, 2, 12))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	pop.add_child(vb)
+	var cb := CheckButton.new()
+	cb.text = "Muzyka w tle"
+	cb.button_pressed = Music.enabled
+	cb.focus_mode = Control.FOCUS_NONE
+	vb.add_child(cb)
 	var sl := HSlider.new()
 	sl.min_value = 0.0
 	sl.max_value = 1.0
 	sl.step = 0.05
 	sl.value = Music.volume
-	sl.custom_minimum_size = Vector2(70, 0)
-	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sl.tooltip_text = "Głośność muzyki"
+	sl.custom_minimum_size = Vector2(210, 24)
+	vb.add_child(sl)
+	var dim := func(): mb.modulate = Color.WHITE if Music.enabled else Color(1, 1, 1, 0.5)
+	dim.call()
+	cb.toggled.connect(func(on): Music.set_enabled(on); dim.call())
 	sl.value_changed.connect(func(x): Music.set_volume(x))
-	hb.add_child(sl)
-	return hb
+	mb.add_child(pop)
+	mb.pressed.connect(func():
+		pop.reset_size()
+		var sz := pop.get_contents_minimum_size()
+		var pos := Vector2i(mb.get_screen_position()) + Vector2i(int(mb.size.x) - sz.x, int(mb.size.y) + 4)
+		pop.popup(Rect2i(pos, sz)))
+	return mb
 
 func build_left() -> Control:
 	var vb := VBoxContainer.new()
