@@ -355,9 +355,9 @@ func build_left() -> Control:
 
 func build_right() -> Control:
 	var p := pc(sb(Color("0b1713"), Color("2f6b57"), 2, 8))
-	p.custom_minimum_size = Vector2(400, 0)
+	p.custom_minimum_size = Vector2(450, 0)
 	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO   # panel nigdy nie poszerza okna, najwyżej przewija się w bok
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 6)
@@ -792,29 +792,40 @@ func toast_color(t: String) -> Color:
 func place_toasts() -> void:
 	if toast_box == null or scene == null: return
 	var r := scene.get_global_rect()
-	if r.size.x < 200.0: r = Rect2(0, 56, 875, 300)
+	if r.size.x < 200.0: r = Rect2(0, 67, 875, 300)
 	var w := minf(620.0, r.size.x - 40.0)
-	toast_box.custom_minimum_size = Vector2(w, 260)
-	toast_box.size = Vector2(w, 260)
-	toast_box.position = Vector2(r.position.x + (r.size.x - w) / 2.0, r.end.y - 260.0 - 10.0)
+	# powiadomienia siadają na zielonych kafelkach lady (dolny pas sceny)
+	toast_box.alignment = BoxContainer.ALIGNMENT_END
+	toast_box.custom_minimum_size = Vector2(w, 70)
+	toast_box.size = Vector2(w, 70)
+	toast_box.position = Vector2(r.position.x + (r.size.x - w) / 2.0, r.position.y + 296.0 - 70.0)
+
+func _toast_bottom_align() -> void:
+	if toast_box == null or scene == null: return
+	var r := scene.get_global_rect()
+	if r.size.x < 200.0: r = Rect2(0, 67, 875, 300)
+	var h: float = maxf(70.0, toast_box.get_combined_minimum_size().y)
+	toast_box.size.y = h
+	toast_box.position.y = r.position.y + 296.0 - h
 
 func show_toast(t: String) -> void:
 	toast_hist.append("D%d %s  %s" % [int(G.S.get("day", 1)), U.hhmm(int(G.S.get("clock", 0))), t])
 	if toast_hist.size() > 40: toast_hist.pop_front()
 	place_toasts()
 	var col := toast_color(t)
-	var p := pc(sb(Color("0c1f19"), col, 3, 12))
+	var p := pc(sb(Color("0c1f19"), col, 3, 6))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.custom_minimum_size = Vector2(toast_box.custom_minimum_size.x, 0)
-	var l := lbl(t, 17, TXT, true)
+	var l := lbl(t, 15, TXT, true)
 	l.custom_minimum_size = Vector2(toast_box.custom_minimum_size.x - 30.0, 0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	p.modulate.a = 0.0
 	toast_box.add_child(p)
-	toast_box.size = Vector2(toast_box.custom_minimum_size.x, 260)
+	toast_box.size = Vector2(toast_box.custom_minimum_size.x, 70)
+	_toast_bottom_align.call_deferred()
 	var kids: Array = toast_box.get_children()
-	for i in range(maxi(0, kids.size() - 3)):
+	for i in range(maxi(0, kids.size() - 1)):
 		toast_box.remove_child(kids[i])
 		kids[i].queue_free()
 	var secs := clampf(3.5 + t.length() * 0.055, 6.0, 12.0)
