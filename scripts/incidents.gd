@@ -132,3 +132,42 @@ static func joiner_late() -> Dictionary:
 			G.end(e, {"txt": "Gość poszedł na śniadanie i nikt nie sprawdził, czy w ogóle był zameldowany. Księgowość znajdzie to dopiero przy zamknięciu doby.", "sat": 7, "jol": -3, "err": true, "no_review": true})})
 		return m
 	return e
+
+# ---------------- skarga na hałas między dwoma prawdziwymi gośćmi ----------------
+static func noise() -> Dictionary:
+	var occs: Array = G.S.rooms.filter(func(r): return r.occ != null and not r.occ.ghost and not r.occ.corp and r.occ.nightsLeft > 0 and r.occ.g.flag != "")
+	if occs.size() < 2: return Chars.wiola()
+	var party: Array = occs.filter(func(r): return r.occ.get("stag", false) or r.occ.get("jet2", false))
+	var noisy: Dictionary = U.pick(party) if not party.is_empty() else U.pick(occs)
+	var rest: Array = occs.filter(func(r): return r != noisy)
+	var room: Dictionary = U.pick(rest)
+	var g: Dictionary = room.occ.g
+	var nz: Dictionary = noisy.occ
+	var is_party: bool = not party.is_empty()
+	var e := G.new_enc("special", g)
+	e.title = "Skarga na hałas: pokój %s" % room.id
+	e.hint = "Hotelowy szlafrok i wściekłość w oczach." + (" Z korytarza słychać śpiewy." if is_party else "")
+	e.say = "„Jest po pierwszej w nocy, a w %s trwa impreza! Nie śpię od północy. Płacę za ciszę w sercu Krakowa!”" % noisy.id
+	e.issue = {"k": "none", "fraud": false}
+	e.flags.no_walkout = true
+	var fin := func(txt: String, sat: float, jol: int, rev: int, tags: Array, norm: float):
+		room.occ.sat = clampf(sat, 1.0, 10.0)
+		nz.sat = clampf(nz.sat - norm, 1.0, 10.0)
+		if not room.occ.tags.has("noise"): room.occ.tags.append("noise")
+		G.end(e, {"txt": txt, "sat": sat, "jol": jol, "rev": rev, "tags": tags, "store": room.occ})
+	e.menu = func():
+		var free_any: bool = D.ORDER.any(func(t): return not G.free_rooms(t).is_empty())
+		var m: Array = []
+		m.append({"label": "Zadzwoń do pokoju %s z ostrzeżeniem" % noisy.id, "cls": "", "cb": func():
+			if randf() < (0.35 if is_party else 0.55):
+				fin.call("Rozmowa pomogła, w %s ucichło." % noisy.id, 6.5, 0, 0, ["noise"], 0.3)
+			else:
+				fin.call("Zignorowali telefon. W %s impreza trwa w najlepsze." % noisy.id, 3.0, -1, 0, ["noise"], 0.0)})
+		m.append({"label": "Idź osobiście z ochroną do pokoju %s" % noisy.id, "cls": "good", "cb": func():
+			fin.call("Ochrona i Ty wyprowadziliście towarzystwo z korytarza. Cisza wróciła, a gość z %s dostał przeprosiny." % noisy.id, 8.0, 1, 0, ["noise"], 0.8)})
+		m.append({"label": "Przenieś skarżącego do cichego pokoju", "dis": not free_any, "cls": "", "cb": func():
+			fin.call("Przeniosłeś gościa do spokojnego skrzydła. Śpi jak niemowlę.", 9.0, 0, 0, ["noise", "kind"], 0.0)})
+		m.append({"label": "Zaproponuj 30% rabatu", "cls": "", "cb": func():
+			fin.call("Rabat załagodził sytuację, ale nie dał ciszy.", 7.5, -1, -int(room.occ.rate * 0.3), ["refund"], 0.0)})
+		return m
+	return e

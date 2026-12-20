@@ -123,6 +123,7 @@ static func build(it: Dictionary) -> Dictionary:
 		"smallroom": return smallroom()
 		"jol_visit": return jol_visit()
 		"jet2_noise": return jet2_noise()
+		"noise": return Incidents.noise()
 		"medical": return Incidents.medical()
 		"joiner_new": return Incidents.joiner_new()
 		"joiner_late": return Incidents.joiner_late()

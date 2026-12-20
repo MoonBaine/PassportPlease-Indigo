@@ -589,6 +589,8 @@ func start_day() -> void:
 	if randf() < 0.09: q.append({"kind": "special", "id": "joiner_new", "t": Specials.time_for("joiner_new")})
 	if S.rooms.any(func(r): return r.occ != null and r.occ.get("silent_joiner", false) and r.occ.nightsLeft > 0) and randf() < 0.75: q.append({"kind": "special", "id": "joiner_late", "t": Specials.time_for("joiner_late")})
 	S.amb = null
+	if S.rooms.any(func(r): return r.occ != null and r.occ.get("stag", false) and r.occ.nightsLeft > 0) and randf() < 0.7 and not q.any(func(x): return x.get("id", "") == "noise"):
+		q.append({"kind": "special", "id": "noise", "t": U.ri(1380, 1500)})
 	if randf() < 0.6: q.append({"kind": "special", "id": "jol_visit", "t": U.ri(560, 1300)})
 	if randf() < 0.3 + 0.1 * clampi(S.fault_debt, 0, 3) + (0.1 if S.rel.tad < 0 else 0.0): q.append({"kind": "special", "id": "breakdown", "t": Specials.time_for("breakdown")})
 	if randf() < 0.3: q.append({"kind": "special", "id": "filip", "t": Specials.time_for("filip")})

@@ -21,6 +21,7 @@ var l_say: Label
 var pbar: ProgressBar
 var actions_box: VBoxContainer
 var docs_box: VBoxContainer
+var modal_panel: Control
 var right_vb: VBoxContainer
 var rooms_grid: GridContainer
 var plan_box: VBoxContainer
@@ -414,6 +415,7 @@ func build_overlays() -> void:
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal_layer.add_child(cc)
 	var mp := pc(sb(Color("123228"), GOLD, 3, 18))
+	modal_panel = mp
 	mp.custom_minimum_size = Vector2(760, 0)
 	var sc := ScrollContainer.new()
 	modal_scroll = sc
@@ -804,19 +806,22 @@ func _toast_bottom_align() -> void:
 	if toast_box == null or scene == null: return
 	var r := scene.get_global_rect()
 	if r.size.x < 200.0: r = Rect2(0, 67, 875, 300)
-	var h: float = maxf(70.0, toast_box.get_combined_minimum_size().y)
+	var h: float = maxf(60.0, toast_box.get_combined_minimum_size().y)
 	toast_box.size.y = h
 	toast_box.position.y = r.position.y + 296.0 - h
+	if G.modal_open and modal_panel != null:   # okno wyniku zostaje na wierzchu, powiadomienie siada pod nim
+		var mr := modal_panel.get_global_rect()
+		toast_box.position.y = minf(mr.end.y + 8.0, size.y - h - 4.0)
 
 func show_toast(t: String) -> void:
 	toast_hist.append("D%d %s  %s" % [int(G.S.get("day", 1)), U.hhmm(int(G.S.get("clock", 0))), t])
 	if toast_hist.size() > 40: toast_hist.pop_front()
 	place_toasts()
 	var col := toast_color(t)
-	var p := pc(sb(Color("0c1f19"), col, 3, 6))
+	var p := pc(sb(Color("0c1f19d8"), col, 2, 6))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.custom_minimum_size = Vector2(toast_box.custom_minimum_size.x, 0)
-	var l := lbl(t, 15, TXT, true)
+	var l := lbl(t, 13, TXT, true)
 	l.custom_minimum_size = Vector2(toast_box.custom_minimum_size.x - 30.0, 0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
@@ -824,13 +829,14 @@ func show_toast(t: String) -> void:
 	toast_box.add_child(p)
 	toast_box.size = Vector2(toast_box.custom_minimum_size.x, 70)
 	_toast_bottom_align.call_deferred()
+	get_tree().create_timer(0.08).timeout.connect(_toast_bottom_align)
 	var kids: Array = toast_box.get_children()
 	for i in range(maxi(0, kids.size() - 1)):
 		toast_box.remove_child(kids[i])
 		kids[i].queue_free()
-	var secs := clampf(3.5 + t.length() * 0.055, 6.0, 12.0)
+	var secs := clampf(1.5 + t.length() * 0.055, 4.0, 10.0)
 	var tw := p.create_tween()
-	tw.tween_property(p, "modulate:a", 1.0, 0.25)
+	tw.tween_property(p, "modulate:a", 0.86, 0.25)
 	tw.tween_interval(secs)
 	tw.tween_property(p, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(p.queue_free)

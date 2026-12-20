@@ -100,11 +100,21 @@ static func corpo() -> Dictionary:
 	return e
 
 static func dispute() -> Dictionary:
-	var g := person("Zbigniew", "Mróz", "mid", false)
+	var cands: Array = G.S.rooms.filter(func(r): return r.occ != null and not r.occ.ghost and not r.occ.corp and r.occ.nightsLeft > 0 and r.occ.g.flag != "")
+	if cands.size() < 2: return Chars.wiola()
+	cands.shuffle()
+	var ra: Dictionary = cands[0]
+	var rb: Dictionary = cands[1]
+	var g: Dictionary = ra.occ.g
+	var gb: Dictionary = rb.occ.g
+	var ta: String = ("pani " if g.get("fem", false) else "pan ") + g.sur
+	var tb: String = ("pani " if gb.get("fem", false) else "pan ") + gb.sur
+	var aa: String = ("panią " if g.get("fem", false) else "pana ") + g.sur
+	var ab: String = ("panią " if gb.get("fem", false) else "pana ") + gb.sur
 	var e := G.new_enc("special", g)
-	e.title = "Spór sąsiadów z drugiego piętra"
+	e.title = "Spór sąsiadów: pokoje %s i %s" % [ra.id, rb.id]
 	e.hint = "Dwie skargi, dwie wersje. Trudno powiedzieć, kto ma rację."
-	e.say = "„Pani z sąsiedniego pokoju hałasuje po nocach i trzaska drzwiami! A ona twierdzi, że to ja jestem pijany i krzyczę. Proszę coś z tym zrobić!” (Pani Renata Kos stoi dwa kroki dalej i kręci głową.)"
+	e.say = "„%s z pokoju %s hałasuje po nocach i trzaska drzwiami! A %s twierdzi, że to ja jestem pijany i krzyczę. Proszę coś z tym zrobić!” (%s stoi dwa kroki dalej i kręci głową.)" % ["Sąsiadka" if gb.get("fem", false) else "Sąsiad", rb.id, "ona" if gb.get("fem", false) else "on", tb.capitalize()]
 	e.issue = {"k": "none", "fraud": false}
 	e.flags.no_walkout = true
 	var a_noisy: bool = randf() < 0.5          # czy to pan Zbigniew jest hałaśliwy
@@ -132,9 +142,9 @@ static func dispute() -> Dictionary:
 				var ok := randf() < 0.65
 				var noisy_is_a: bool = a_noisy if ok else not a_noisy
 				e.flags.hint_given = true
-				G.say("Portier: „Z tego, co słyszałem, to %s. Ale w nocy nie byłem pewien.”" % ("pan Mróz" if noisy_is_a else "pani Kos"))},
-			{"label": "Przenieś panią Kos do innego pokoju, a panu Mrozowi zostaw ciszę", "cls": "", "cb": func(): side.call(true)},
-			{"label": "Przenieś pana Mroza i uciszyć jego piętro", "cls": "", "cb": func(): side.call(false)},
+				G.say("Portier: „Z tego, co słyszałem, to %s. Ale w nocy nie byłem pewien.”" % (ta if noisy_is_a else tb))},
+			{"label": "Przenieś %s do innego pokoju, a %s zostaw w ciszy" % [ab, aa], "cls": "", "cb": func(): side.call(true)},
+			{"label": "Przenieś %s i uciszyj %s piętro" % [aa, "jej" if g.get("fem", false) else "jego"], "cls": "", "cb": func(): side.call(false)},
 			{"label": "Obojgu po voucherze na śniadanie, bez rozstrzygania", "cls": "", "cb": func():
 				G.S.today.extra -= 158
 				fin(e, "Wręczyłeś obojgu vouchery. Spór wygasł, ale nikt nie czuje się wysłuchany. Bez wielkich opinii.", 6, 0, "agency", 3, 0.1)},
