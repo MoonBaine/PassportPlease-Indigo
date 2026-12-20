@@ -669,6 +669,12 @@ func new_game_act2(love: bool = false) -> void:
 		S.rumors = 2
 	Act2.intro("deputy_love" if love else "promoted")
 
+# Tryb testowy: w przeglądarce parametr ?test w adresie, na desktopie flaga --test lub edytor Godota.
+func test_mode() -> bool:
+	if OS.has_feature("web"):
+		return bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('test')", true))
+	return OS.has_feature("editor") or has_arg("--test")
+
 func has_arg(a: String) -> bool:
 	return OS.get_cmdline_user_args().has(a)
 
