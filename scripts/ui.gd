@@ -21,6 +21,7 @@ var l_say: Label
 var pbar: ProgressBar
 var actions_box: VBoxContainer
 var docs_box: VBoxContainer
+var right_vb: VBoxContainer
 var rooms_grid: GridContainer
 var plan_box: VBoxContainer
 var book_box: VBoxContainer
@@ -140,6 +141,14 @@ func _ready() -> void:
 		G.start_day()
 		print("ACT2TEST act=%d day=%d queue=%d" % [G.S.act, G.S.day, G.S.queue.size()])
 		get_tree().quit()
+	elif "--sizetest" in OS.get_cmdline_user_args():
+		G.new_game()
+		await get_tree().process_frame
+		for r in get_children():
+			if r is VBoxContainer and r.get_child_count() == 2:
+				print("SIZETEST root_min=", r.get_combined_minimum_size(), " top=", r.get_child(0).get_combined_minimum_size())
+				for c in r.get_child(1).get_children(): print("SIZETEST main:", c.get_combined_minimum_size())
+		get_tree().quit()
 	elif "--savetest" in OS.get_cmdline_user_args():   # sprawdzenie zapisu i wczytania stanu
 		G.new_game()
 		var before: String = var_to_str(G.S)
@@ -253,6 +262,7 @@ func chip(bar: HBoxContainer, key: String, title: String, w := 120) -> void:
 	vb.add_theme_constant_override("separation", 0)
 	vb.add_child(lbl(title, 11, MUT))
 	v[key] = lbl("–", 14, Color.WHITE)
+	v[key].clip_text = true
 	vb.add_child(v[key])
 	p.add_child(vb)
 	bar.add_child(p)
@@ -268,7 +278,7 @@ func build_top() -> Control:
 	br.add_child(lbl("PASSPORT, PLEASE!", 18, GOLD))
 	br.add_child(lbl("RECEPCJA · OLD TOWN", 10, MUT))
 	bar.add_child(br)
-	chip(bar, "day", "Doba / sezon", 150)
+	chip(bar, "day", "Doba / sezon", 170)
 	chip(bar, "rating", "Ocena hotelu", 85)
 	chip(bar, "rev", "Przychód (cel)", 140)
 	chip(bar, "occ", "Obłożenie", 80)
@@ -277,7 +287,7 @@ func build_top() -> Control:
 	bar.add_child(sp)
 	var jv := VBoxContainer.new()
 	jv.add_theme_constant_override("separation", 0)
-	jv.add_child(lbl(G.nm("jol") + " · zadowolenie", 11, MUT))
+	jv.add_child(lbl(G.nm("jol_short") + " · zadowolenie", 11, MUT))
 	jol_bar = ProgressBar.new()
 	jol_bar.custom_minimum_size = Vector2(130, 14)
 	jol_bar.show_percentage = false
@@ -345,7 +355,7 @@ func build_left() -> Control:
 
 func build_right() -> Control:
 	var p := pc(sb(Color("0b1713"), Color("2f6b57"), 2, 8))
-	p.custom_minimum_size = Vector2(430, 0)
+	p.custom_minimum_size = Vector2(400, 0)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var vb := VBoxContainer.new()
@@ -385,6 +395,7 @@ func build_right() -> Control:
 	revs_box = VBoxContainer.new()
 	revs_box.add_theme_constant_override("separation", 4)
 	vb.add_child(revs_box)
+	right_vb = vb
 	scroll.add_child(vb)
 	p.add_child(scroll)
 	return p
@@ -425,6 +436,17 @@ func build_overlays() -> void:
 	add_child(pause_lbl)
 
 # ---------------------------------------------------------------- odświeżanie
+# Długie napisy w prawym panelu zawijają się zamiast poszerzać panel poza ekran.
+func fit_labels(n: Node) -> void:
+	if n == null: return
+	for c in n.get_children():
+		if c is Label:
+			var l := c as Label
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l.custom_minimum_size.x = 40.0
+		fit_labels(c)
+
 func refresh() -> void:
 	if G.S.is_empty(): return
 	update_top()
@@ -437,10 +459,11 @@ func refresh() -> void:
 	update_book()
 	update_reviews()
 	update_rel()
+	fit_labels(right_vb)
 
 func update_top() -> void:
 	var S: Dictionary = G.S
-	v.day.text = "Doba %d/%d · %s · %s %s" % [S.day, (S.week * 7), D.SEASONS[S.season].n, "RANO" if S.phase == "am" else "POPOŁUDNIE", U.hhmm(S.clock)]
+	v.day.text = "Doba %d/%d · %s · %s" % [S.day, (S.week * 7), D.SEASONS[S.season].n.replace("SEZON ", "").capitalize(), U.hhmm(S.clock)]
 	v.rating.text = "★ %.2f (%d)" % [G.rating(), int(S.rn)]
 	var proj: float = float(S.today.extra) if S.today.has("extra") else 0.0
 	for r in S.rooms:
@@ -534,7 +557,11 @@ func update_docs() -> void:
 				var vb := VBoxContainer.new()
 				vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				vb.add_theme_constant_override("separation", 1)
-				vb.add_child(lbl("[%s] %s · %s" % [g.flag, i.country.to_upper(), "DOWÓD OSOBISTY" if g.nat == "PL" else "PASZPORT"], 11, Color("8a6a2a")))
+				var hd := HBoxContainer.new()
+				hd.add_theme_constant_override("separation", 6)
+				hd.add_child(FlagView.new(g.flag, Vector2(30, 20)))
+				hd.add_child(lbl("%s · %s" % [i.country.to_upper(), "DOWÓD OSOBISTY" if g.nat == "PL" else "PASZPORT"], 11, Color("8a6a2a"), true))
+				vb.add_child(hd)
 				add_row(vb, "Imię i nazwisko", g.name)
 				add_row(vb, "Data ur.", U.fd(i.dob))
 				add_row(vb, "Wydany", U.fd(i.issue))
