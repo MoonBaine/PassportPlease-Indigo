@@ -23,6 +23,7 @@ Start: przeczytaj `ROADMAP.md` i `scripts/game.gd`.
 - Zdarzenia losowe `Incidents` (`medical` z karetką za oknem przez `S.amb`, `joiner_new`, `joiner_late` dla `occ.silent_joiner`). Rezerwacja ma `board` (RO/BB) i `pax`; przy BB nie ma sprzedaży śniadań.
 - Mowa gości w rodzaju żeńskim poprawia `Talk.gfix` (wyświetlanie w `update_speech`). Zapis doby: `G.save_game()` / `G.load_game()` w `user://save.dat` (w przeglądarce IndexedDB, lokalnie); test `-- --savetest`.
 - Tryb testowy (`G.test_mode()`): w przeglądarce dopisz `?test` do adresu, na desktopie `--test`; pokazuje przyciski skrótu do Aktu II na ekranie startowym.
+- Spory i donosy między prawdziwymi gośćmi: `Incidents.noise`, `Incidents.tip` (palenie, zwierzę, dodatkowa osoba, telewizor, balkon) oraz `Hidden.dispute`. Rozmowy z Bożeną, Tadkiem i Jolantą mają opcje zależne od `Crew.tier()`.
 - Hotele partnerskie (`Hotels`) odpowiadają raz na dobę; po odmowie nie można dzwonić ponownie.
 - Wygląd gości: `Looks.make`, rysowanie w `scripts/pixel.gd` (`Px.person`). Wygląd postaci stałych: `Chars.staff_look`.
 

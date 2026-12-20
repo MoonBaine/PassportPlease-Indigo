@@ -171,3 +171,67 @@ static func noise() -> Dictionary:
 			fin.call("Rabat załagodził sytuację, ale nie dał ciszy.", 7.5, -1, -int(room.occ.rate * 0.3), ["refund"], 0.0)})
 		return m
 	return e
+
+# ---------------- donos jednego gościa na drugiego ----------------
+const TIP_KINDS := ["smoke", "pet", "extra", "tv", "balcony"]
+
+static func tip() -> Dictionary:
+	var occs: Array = G.S.rooms.filter(func(r): return r.occ != null and not r.occ.ghost and not r.occ.corp and r.occ.nightsLeft > 0 and r.occ.g.flag != "")
+	if occs.size() < 2: return Chars.wiola()
+	occs.shuffle()
+	var ra: Dictionary = occs[0]
+	var rb: Dictionary = occs[1]
+	var g: Dictionary = ra.occ.g
+	var gb: Dictionary = rb.occ.g
+	var kind: String = U.fresh("tip_kind", TIP_KINDS, 2)
+	var truth: bool = randf() < 0.6
+	var e := G.new_enc("special", g)
+	var fee: int = {"smoke": 400, "pet": 150, "extra": 120, "tv": 0, "balcony": 0}[kind]
+	e.title = "Zgłoszenie na sąsiada: pokój %s" % rb.id
+	e.hint = "Gość z pokoju %s mówi cicho, jakby się bał, że ktoś usłyszy." % ra.id
+	match kind:
+		"smoke": e.say = "„Nie chcę donosić, ale z pokoju %s tak czuć papierosy, że nie da się oddychać. Mam alergię na dym. Ten pokój jest niepalący, prawda?”" % rb.id
+		"pet": e.say = "„Z pokoju %s od wieczora słychać szczekanie. Chyba mają tam psa. Regulamin hotelu zabrania zwierząt, prawda?”" % rb.id
+		"extra": e.say = "„W pokoju %s mieszka więcej osób, niż jest zameldowanych. Dwie osoby nosiły walizki o północy. Pytam, bo my płacimy za siebie.”" % rb.id
+		"tv": e.say = "„W pokoju %s telewizor gra na cały regulator od wieczora. Nie mogę zasnąć, a to przecież czwarta w nocy.”" % rb.id
+		_: e.say = "„Ktoś z pokoju %s pije na balkonie i krzyczy na całą ulicę. Nie wiem, kto, ale to ten pokój.”" % rb.id
+	e.issue = {"k": "none", "fraud": false}
+	e.flags.no_walkout = true
+	e.flags.known = false
+	e.flags.evidence = false
+	var wrong_name: String = ("pani " if gb.get("fem", false) else "pan ") + gb.sur
+	var done := func(txt: String, a_sat: float, jol: int, rev: int, b_sat: float, err: bool):
+		ra.occ.sat = clampf(a_sat, 1.0, 10.0)
+		if rb.occ != null: rb.occ.sat = clampf(b_sat, 1.0, 10.0)
+		G.end(e, {"txt": txt, "sat": a_sat, "jol": jol, "rev": rev, "err": err, "store": ra.occ, "tags": ["fair"] if jol >= 0 else ["rude"]})
+	e.menu = func():
+		var m: Array = []
+		m.append({"label": "Poproś portiera o dyskretne sprawdzenie korytarza przy pokoju %s" % rb.id, "dis": e.flags.known or G.porter_busy(), "cls": "", "cb": func():
+			G.send_porter(20)
+			e.flags.known = true
+			e.pat -= 6
+			var sees: bool = (randf() < 0.85) == truth   # portier rzadko się myli
+			e.flags.evidence = sees
+			G.say("Portier wrócił: „%s” " % ("Szefie, potwierdzam, wyraźnie to czuć / słychać." if sees else "Nic nie zauważyłem, wszystko cicho.") + "(Dowód nie jest pewny: portier przeszedł tylko korytarzem.)")})
+		m.append({"label": "Zadzwoń do pokoju %s i grzecznie zapytaj" % rb.id, "cls": "", "cb": func():
+			if truth:
+				if randf() < 0.7:
+					done.call("Gość z %s przyznał się i obiecał przestać. Sąsiad z %s dostał przeprosiny w imieniu hotelu." % [rb.id, ra.id], 7.5, 1, 0, rb.occ.sat - 0.4, false)
+				else:
+					done.call("Gość z %s zaprzeczył i odłożył słuchawkę. Nic się nie zmieniło, a skarżący jest niezadowolony." % rb.id, 4.5, -1, 0, rb.occ.sat - 0.5, false)
+			else:
+				done.call("Gość z %s był oburzony, że ktoś go o to podejrzewa. Skarżący dowiedział się, że to jednak nie z tego pokoju, i też jest skwaszony." % rb.id, 5.5, 0, 0, 5.0, false)})
+		if fee > 0:
+			m.append({"label": "Naliczyć opłatę %s (%s)" % [{"smoke": "za palenie w pokoju", "pet": "za zwierzę", "extra": "za dodatkową osobę"}[kind], U.zl(fee)], "dis": not e.flags.known, "cls": "danger", "cb": func():
+				if e.flags.evidence and truth:
+					done.call("Naliczyłeś opłatę. Gość z %s zrzędził, ale zapłacił. Skarżący dostał wyrazy wdzięczności." % rb.id, 8.5, 2, fee, 3.5, false)
+				elif truth:
+					done.call("Naliczyłeś opłatę bez twardego dowodu. Gość z %s zrobił awanturę i opłata poszła do anulowania. Skarżący mimo to ma rację, ale hotel wyszedł na amatorów." % rb.id, 6.0, -3, 0, 2.5, true)
+				else:
+					done.call("Naliczyłeś opłatę niewinnemu gościowi z %s. Gość zagroził recenzją i prawnikiem, więc opłatę cofnąłeś." % rb.id, 5.0, -4, 0, 2.0, true)})
+		m.append({"label": "Przeproś skarżącego i zaproponuj przeniesienie do cichszego pokoju", "dis": not D.ORDER.any(func(t): return not G.free_rooms(t).is_empty()), "cls": "", "cb": func():
+			done.call("Przeniosłeś gościa z %s do wolnego pokoju na innym piętrze. Podziękował i nie drążył tematu." % ra.id, 8.5, 0, 0, rb.occ.sat, false)})
+		m.append({"label": "Odpowiedz, że hotel nie komentuje zachowania innych gości", "cls": "", "cb": func():
+			done.call("Skarżący usłyszał standardową formułkę i nie był zadowolony. „Czyli nic z tym nie zrobicie?”", 4.0, -1, 0, rb.occ.sat, false)})
+		return m
+	return e

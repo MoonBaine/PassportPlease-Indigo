@@ -124,6 +124,7 @@ static func build(it: Dictionary) -> Dictionary:
 		"jol_visit": return jol_visit()
 		"jet2_noise": return jet2_noise()
 		"noise": return Incidents.noise()
+		"tip": return Incidents.tip()
 		"medical": return Incidents.medical()
 		"joiner_new": return Incidents.joiner_new()
 		"joiner_late": return Incidents.joiner_late()
@@ -214,7 +215,7 @@ static func breakdown(it: Dictionary = {}) -> Dictionary:
 		if not tad_used:
 			m.append({"label": "Zadzwoń do %s%s" % [G.nm("tad_gen"), " (już dzwoniłeś, nie odbiera)" if e.flags.tries > 0 else ""], "cls": "", "dis": e.flags.tries > 0, "cb": func():
 				e.flags.tries += 1
-				var p: float = clampf(0.2 + 0.13 * G.S.rel.tad + (0.2 if e.flags.coffee else 0.0) - 0.1 * (e.flags.tries - 1), 0.05, 0.95)
+				var p: float = clampf(0.2 + 0.13 * G.S.rel.tad + (0.2 if e.flags.coffee else 0.0) - 0.1 * (e.flags.tries - 1) + 0.04 * Crew.tier() + (0.15 if e.flags.get("talk", false) else 0.0) - (0.12 if e.flags.get("pressed", false) else 0.0), 0.05, 0.95)
 				if randf() >= p:
 					e.pat -= 12
 					if e.flags.tries >= 2: G.S.rel.tad = clampi(G.S.rel.tad - 1, -10, 10)
@@ -233,6 +234,18 @@ static func breakdown(it: Dictionary = {}) -> Dictionary:
 				else:
 					_later(room, fault, "fail", "tad", U.ri(30, 50), "%s grzebał godzinę i rozłożył ręce." % tn, s2)
 				left.call("%s mruknął, że zaraz zejdzie z narzędziami." % tn)})
+		if not tad_used and Crew.tier() >= 0 and not e.flags.get("talk", false) and e.flags.tries == 0:
+			m.append({"label": "Zagadaj do %s o jego motorze, zanim poprosisz o naprawę" % G.nm("tad_gen"), "cls": "", "cb": func():
+				e.flags.talk = true
+				e.pat -= 5
+				G.S.rel.tad = clampi(G.S.rel.tad + 1, -10, 10)
+				G.say("%s rozpromienił się na dźwięk słowa „motor”: „A wiesz, że ja to sam przekładałem... no dobra, co tam się zepsuło?”" % G.nm("tad"))})
+		if not tad_used and Crew.tier() <= 0 and not e.flags.get("pressed", false) and e.flags.tries == 0:
+			m.append({"label": "Naciśnij na %s: „To wymaga pilnej naprawy, dziś” (ostro)" % G.nm("tad_gen"), "cls": "danger", "cb": func():
+				e.flags.pressed = true
+				e.pat -= 4
+				G.S.rel.tad = clampi(G.S.rel.tad - 1, -10, 10)
+				G.say("%s burknął, że „jak ktoś mi mówi, jak mam pracować, to idzie się bujać”. Odbiera jednak telefon, ale bez entuzjazmu." % G.nm("tad"))})
 		if not porter_used and not tad_used:
 			m.append({"label": "Wyślij portiera (%s) z narzędziami" % D.PORTERS[G.S.porter].n, "cls": "", "cb": func():
 				G.send_porter(25)
@@ -548,6 +561,26 @@ static func boz_check() -> Dictionary:
 				G.end(e, {"txt": "%s zanotowała „zgłosić do Tadka”. Ty wychodzisz czysty, Tadek nie będzie zachwycony." % G.nm("boz"), "jol": 0, "rel": {"tad": -1}, "no_review": true})
 			else:
 				G.end(e, {"txt": "%s: „Przecież to była Twoja zmiana.” Wpadka podwójna." % G.nm("boz"), "jol": -2, "rel": {"boz": -1, "tad": -1}, "no_review": true})})
+		var tr: int = Crew.tier()
+		if tr >= 1:
+			m.append({"label": "Zaproponuj, że po zmianie razem przejrzycie wydruki", "cls": "good", "cb": func():
+				if randf() < clampf(0.62 + Crew._tone_bonus("warm"), 0.1, 0.95):
+					G.S.boz.alert = 0
+					G.end(e, {"txt": "%s uniosła brwi, po czym kiwnęła głową: „Dobrze. Przynieś kawę.” Zaskoczyło Cię, że poszło tak gładko." % G.nm("boz"), "jol": 1, "rel": {"boz": 1}, "no_review": true})
+				else:
+					G.end(e, {"txt": "%s: „Nie mam czasu na szkolenia. Popraw to sam.”" % G.nm("boz"), "jol": 0, "no_review": true})})
+			m.append({"label": "Pochwal ją za dokładność (bo naprawdę się zna)", "cls": "", "cb": func():
+				if randf() < clampf(0.5 + Crew._tone_bonus("warm") + (0.1 if mood > 0.4 else 0.0), 0.1, 0.9):
+					G.end(e, {"txt": "%s udała, że nie słyszy, ale na odchodnym powiedziała: „Przynajmniej ktoś to docenia.”" % G.nm("boz"), "jol": 0, "rel": {"boz": 1}, "no_review": true})
+				else:
+					G.end(e, {"txt": "%s zmrużyła oczy: „Podlizujesz się?” Zapisała to na swojej liście." % G.nm("boz"), "jol": -1, "no_review": true})})
+		if tr <= -1:
+			m.append({"label": "Powiedz wprost, że masz ciężki dzień i prosisz o wyrozumiałość", "cls": "", "cb": func():
+				if randf() < clampf(0.42 + Crew._tone_bonus("tired") + (0.15 if mood < -0.35 else 0.0), 0.1, 0.9):
+					G.S.boz.alert = maxi(G.S.boz.alert - 1, 0)
+					G.end(e, {"txt": "%s odłożyła telefon i westchnęła: „Wiem, jak to jest. Dobra, daruję Ci ten jeden raz.”" % G.nm("boz"), "jol": 0, "rel": {"boz": 1}, "no_review": true})
+				else:
+					G.end(e, {"txt": "%s: „Każdy ma ciężki dzień, ja też. Pracuj.”" % G.nm("boz"), "jol": -1, "rel": {"boz": -1}, "no_review": true})})
 		if mood < -0.2:
 			m.append({"label": "Cichcem zrób zdjęcie jej filmikom z kotkami (haki)", "cls": "danger", "cb": func():
 				G.S.evidence += 1
@@ -675,6 +708,27 @@ static func jol_visit() -> Dictionary:
 			if sp <= 2: G.say("„Zostało %d wolnych po rezerwacjach. Walk-iny proszę sprzedawać drożej, nawet o 30–50%%. Niech sami zrezygnują, jak im nie pasuje.”" % sp)
 			elif sp <= 5: G.say("„Wolnych po rezerwacjach: %d. Cena katalogowa, bez obniżek. Upgrade’y tylko dla członków Gold wzwyż.”" % sp)
 			else: G.say("„Mamy %d wolnych po rezerwacjach, więc można trochę zejść z ceny. Ale pamiętaj o 80%% katalogu.”" % sp)})
+		var tj: int = Crew.tier()
+		if tj >= 1:
+			m.append({"label": "Zaproponuj płatny pakiet: późne wymeldowanie + śniadanie", "cls": "good", "cb": func():
+				if randf() < clampf(0.6 + Crew._tone_bonus("warm"), 0.1, 0.92):
+					G.S.today.upsells += 1
+					G.end(e, {"txt": "%s zapisała pomysł na tablecie: „Rzeczowo, panie %s. Wprowadźmy to na próbę od jutra.”" % [G.nm("jol_short"), me], "jol": 3, "no_review": true})
+				else:
+					G.end(e, {"txt": "%s: „Pomysł niezły, ale mamy już podobny pakiet w systemie. Czytaj komunikaty, panie %s.”" % [G.nm("jol_short"), me], "jol": 0, "no_review": true})})
+		if tj >= 2:
+			m.append({"label": "Poproś o więcej samodzielności przy cenach na wieczór", "cls": "", "cb": func():
+				if randf() < clampf(0.5 + Crew._tone_bonus("warm"), 0.1, 0.9) and G.S.jol >= 50:
+					G.S.raise_hint += 1
+					G.end(e, {"txt": "%s po chwili zastanowienia: „Pokaże Pan wynik na koniec tygodnia, to porozmawiamy.” To brzmi jak krok do przodu." % G.nm("jol_short"), "jol": 1, "no_review": true})
+				else:
+					G.end(e, {"txt": "%s: „Samodzielność przychodzi po wynikach, panie %s.”" % [G.nm("jol_short"), me], "jol": -1, "no_review": true})})
+		if tj <= -1:
+			m.append({"label": "Przyznaj, że to ciężki dzień, i poproś o wsparcie", "cls": "", "cb": func():
+				if randf() < clampf(0.4 + Crew._tone_bonus("tired"), 0.1, 0.85):
+					G.end(e, {"txt": "%s przyjrzała Ci się uważnie: „Panie %s, widzę, że ma Pan dość. Proszę dziś nie robić głupot, a ja zapomnę o tej rozmowie.”" % [G.nm("jol_short"), me], "jol": 1, "no_review": true})
+				else:
+					G.end(e, {"txt": "%s: „W tym zawodzie nie ma ciężkich dni, panie %s, są niedoszacowane zasoby.” Zapisała coś na tablecie." % [G.nm("jol_short"), me], "jol": -2, "no_review": true})})
 		m.append({"label": "Wymigaj się: „mam kolejkę gości”", "cls": "danger", "cb": func():
 			G.end(e, {"txt": "%s zmarszczyła brwi i poszła dalej. „Porozmawiamy po zmianie, panie %s.”" % [G.nm("jol_short"), me], "jol": -2, "no_review": true})})
 		return m
