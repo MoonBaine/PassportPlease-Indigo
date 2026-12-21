@@ -163,7 +163,7 @@ static func walkin_from(old: Dictionary, price: int) -> Dictionary:
 	e.transfer = true
 	e.biz = false
 	apply_issue(e, "none")
-	if old.nk == "fake":
+	if old.get("nk", "") == "fake":
 		e.issue = {"k": "fakecard", "fraud": true}
 		e.g.card_bad = true
 	e.say = "„No dobrze, skoro cena jest taka, zostaję u Państwa.”"
@@ -281,6 +281,11 @@ static func needs_alt(e: Dictionary) -> bool:
 static func alt_ok(e: Dictionary) -> bool:
 	return e.get("alt_shown", false) and e.g.alt
 
+# data ważności prawa jazdy losowana raz na spotkanie, żeby nie zmieniała się przy odświeżeniu
+static func _alt_exp(e: Dictionary) -> int:
+	if not e.has("alt_exp"): e["alt_exp"] = G.today_u() + U.ri(400, 3000) * 86400
+	return int(e["alt_exp"])
+
 static func docs(e: Dictionary) -> Array:
 	var a: Array = []
 	if not (e.get("no_id", false) and e.kind == "group") and e.issue.k != "nodoc":
@@ -288,7 +293,7 @@ static func docs(e: Dictionary) -> Array:
 	elif e.kind != "group":
 		a.append({"t": "paper", "title": "DOKUMENT TOŻSAMOŚCI", "rows": [["Okazano", "BRAK DOKUMENTU", false]]})
 	if e.get("alt_shown", false) and e.g.alt:
-		a.append({"t": "paper", "title": "PRAWO JAZDY (drugi dokument)", "rows": [["Nazwisko", e.g.name, false], ["Ważne do", U.fd(G.today_u() + U.ri(400, 3000) * 86400), false]]})
+		a.append({"t": "paper", "title": "PRAWO JAZDY (drugi dokument)", "rows": [["Nazwisko", e.g.name, false], ["Ważne do", U.fd(_alt_exp(e)), false]]})
 	if e.get("res") != null: a.append({"t": "res", "r": e.res, "show_tier": e.get("tier_known", false)})
 	if e.kind == "walkin":
 		a.append({"t": "paper", "title": "WALK-IN – BRAK REZERWACJI", "rows": [["Oczekiwany pokój", D.TYPES[e.type].n, false], ["Pobyt", "%d n." % e.nights, false], ["Cena katalogowa", U.zl(G.rack(e.type)), false],
@@ -522,10 +527,11 @@ static func signup(e: Dictionary, kind: String) -> void:
 		G.S.today.signups += 1
 		G.S.signups += 1
 		G.S.rel.boz = clampi(G.S.rel.boz + 1, -10, 10)
-		if G.S.boz.alert > 0: G.S.boz.alert -= 1
+		var had_alert: bool = G.S.boz.alert > 0
+		if had_alert: G.S.boz.alert -= 1
 		var nts: Array = e.get("notes", [])
 		nts.append("Nowy członek klubu IHG: zapis liczy się do planu (łącznie %d)." % G.S.signups)
-		nts.append("%s: relacja ▲ +1%s." % [G.nm("boz"), ", alert obniżony" if G.S.boz.alert >= 0 else ""])
+		nts.append("%s: relacja ▲ +1%s." % [G.nm("boz"), ", alert obniżony" if had_alert else ""])
 		e["notes"] = nts
 		G.toast("Zapis do klubu: %s ▲ +1 (relacja), zapis zaliczony do planu." % G.nm("boz"))
 		if up:

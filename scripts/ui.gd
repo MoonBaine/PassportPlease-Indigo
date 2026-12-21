@@ -45,6 +45,8 @@ var toast_hist: Array = []
 var pause_lbl: Label
 var last_mood := ""
 var jol_look: Dictionary = Chars.staff_look("jol")
+var pio_look: Dictionary = Chars.staff_look("pio")
+var amb_ph := -1
 
 func sb(c: Color, border := Color(0, 0, 0, 0), bw := 0, pad := 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -543,7 +545,7 @@ func update_scene() -> void:
 	scene.nerv = E != null and E.g.get("nervous", false)
 	scene.keys = S.rooms.map(func(r): return [r.id, G.sellable(r)])
 	scene.piotr = S.piotr_active
-	scene.staff = Chars.staff_look("pio")
+	scene.staff = pio_look
 	scene.lobby_dirty = S.lobby_dirty
 	scene.season = S.season
 	scene.clock = S.clock
@@ -563,10 +565,16 @@ func cat_of(E: Dictionary) -> Array:
 	if E.kind == "checkout": return ["WYMELDOWANIE", C_GUEST]
 	return ["GOŚĆ", C_GUEST]
 
+# usuwa dzieci od razu (queue_free zostawia je w drzewie do końca klatki)
+func _clear(n: Node) -> void:
+	for c in n.get_children():
+		n.remove_child(c)
+		c.queue_free()
+
 func update_speech() -> void:
 	var E = G.E
 	var S: Dictionary = G.S
-	if E == null or (E.done and G.modal_open and false):
+	if E == null:
 		l_title.text = "Kolejka pusta"
 		l_name.text = ""
 		l_hint.text = ""
@@ -610,7 +618,7 @@ func paper(title: String, rows: Array) -> PanelContainer:
 	return p
 
 func update_docs() -> void:
-	for c in docs_box.get_children(): c.queue_free()
+	_clear(docs_box)
 	var E = G.E
 	if E == null or E.done:
 		docs_box.add_child(lbl("Nikogo przy ladzie.", 13, MUT))
@@ -665,7 +673,7 @@ func update_docs() -> void:
 				docs_box.add_child(paper(d.title, d.rows))
 
 func update_actions() -> void:
-	for c in actions_box.get_children(): c.queue_free()
+	_clear(actions_box)
 	var E = G.E
 	if E == null:
 		actions_box.add_child(btn("Zamknij dobę (Night Audit)", func(): G.close_day(), "gold"))
@@ -785,7 +793,7 @@ func build_nego(E: Dictionary) -> Control:
 	return p
 
 func update_rooms() -> void:
-	for c in rooms_grid.get_children(): c.queue_free()
+	_clear(rooms_grid)
 	var tcol := {"QUE": Color("6b7280"), "STD": Color("2f6b57"), "SUP": Color("8c97ee"), "PRM": Color("7fe3ff"), "APT": GOLD}
 	for r in G.S.rooms:
 		var col := Color("1d4a3d")
@@ -816,7 +824,7 @@ func update_rooms() -> void:
 		rooms_grid.add_child(p)
 
 func update_book() -> void:
-	for c in book_box.get_children(): c.queue_free()
+	_clear(book_box)
 	var S: Dictionary = G.S
 	if S.is_empty() or book_tab == "off": return
 	if book_tab == "in":
@@ -835,7 +843,7 @@ func update_book() -> void:
 		if n2 == 0: book_box.add_child(lbl("(brak rezerwacji w oknie 7 dni)", 11, MUT))
 
 func update_plan() -> void:
-	for c in plan_box.get_children(): c.queue_free()
+	_clear(plan_box)
 	var S: Dictionary = G.S
 	var fc: Array = G.forecast()
 	for f in fc:
@@ -856,7 +864,7 @@ func update_plan() -> void:
 		plan_box.add_child(btn("⚠ Overbooking: brakuje %d pok. – rozwiąż" % info.over, func(): if not G.modal_open: Bump.open(func(): G.changed.emit()), "danger"))
 
 func update_reviews() -> void:
-	for c in revs_box.get_children(): c.queue_free()
+	_clear(revs_box)
 	for r in G.S.reviews.slice(0, 6):
 		var col: Color = NEG if r.score <= 4 else (GOLD if r.score <= 7 else POS)
 		var p := pc(sb(PANEL, col, 0, 6))
@@ -907,7 +915,11 @@ func update_rel() -> void:
 	if S.lobby_dirty: rel_box.add_child(lbl("Lobby jest brudne! Goście to widzą.", 14, NEG))
 
 func _process(_d: float) -> void:
-	if scene != null and scene.amb: scene.queue_redraw()
+	if scene != null and scene.amb:
+		var ph: int = int(Time.get_ticks_msec() / 220) % 2
+		if ph != amb_ph:
+			amb_ph = ph
+			scene.queue_redraw()
 	if not G.S.is_empty() and G.S.visitor != null:
 		l_banner.text = Chars.visitor_text() + "  [zostało %d s]" % int(ceil(maxf(G.S.visitor.t, 0.0)))
 	if G.S.is_empty() or G.E == null or G.E.done: return
@@ -1006,7 +1018,7 @@ func intro() -> void:
 		"buttons": btns})
 
 func show_modal(d: Dictionary) -> void:
-	for c in modal_box.get_children(): c.queue_free()
+	_clear(modal_box)
 	modal_box.add_child(lbl(d.title, 26, GOLD))
 	if d.has("text"):
 		modal_box.add_child(lbl(d.text, 16, TXT, true))

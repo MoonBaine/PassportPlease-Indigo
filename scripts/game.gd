@@ -167,9 +167,6 @@ func pick_wallet() -> String:
 	if r < 0.78 - q / 2.0: return "mid"
 	return "rich"
 
-const SKINS := ["f4d3b5", "e6b48c", "cf9569", "a8714a", "7b4b2e", "f7dcc4"]
-const HAIRS := ["1c1410", "3b2416", "6b4423", "b5833a", "dcc47e", "8a8a8a", "c9c9c9", "7a2a1a"]
-const CLOTHS := {"budget": ["6b7280", "4b5563", "7c8a5a", "8b5e3c"], "mid": ["3b82f6", "10b981", "e08a2e", "b04a6a", "5b6bc0"], "rich": ["14172e", "1f2a5c", "2b2b2b", "3a1f2e"]}
 
 func make_look(wallet: String, fem: bool, age: int = 38, nat: String = "PL", role: String = "guest", eth: String = "") -> Dictionary:
 	return Looks.make(wallet, fem, age, nat, role, eth)
@@ -1223,8 +1220,6 @@ func close_day(force: bool = false) -> void:
 	for r in S.rooms:
 		var o = r.occ
 		if o == null: continue
-		if o.bad and not o.get("charged", false):
-			o.charged = true
 		occn += 1
 		room_rev += o.rate
 		o.nightsLeft -= 1

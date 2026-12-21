@@ -67,8 +67,10 @@ static func render(t: String, g: Dictionary, vars: Dictionary = {}) -> String:
 	for k in vars:
 		t = t.replace("{%s}" % k, str(vars[k]))
 	var fem: bool = g.get("fem", false)
-	var re := RegEx.new()
-	re.compile("\\{([^{}|]*)\\|([^{}]*)\\}")
+	if _gend_re == null:
+		_gend_re = RegEx.new()
+		_gend_re.compile("\\{([^{}|]*)\\|([^{}]*)\\}")
+	var re: RegEx = _gend_re
 	while true:
 		var m := re.search(t)
 		if m == null: break
@@ -198,6 +200,8 @@ static func chatty(g: Dictionary) -> String:
 const GF_SKIP := ["koł", "stoł", "sokoł", "wół", "stół", "pół", "anioł", "Michał", "Paweł"]
 const GF_ADJ := {"umówiony": "umówiona", "zmęczony": "zmęczona", "zadowolony": "zadowolona", "zdenerwowany": "zdenerwowana", "zaskoczony": "zaskoczona", "przekonany": "przekonana", "gotowy": "gotowa", "wściekły": "wściekła", "pewien": "pewna", "zły": "zła", "zobowiązany": "zobowiązana", "rozczarowany": "rozczarowana", "zmarznięty": "zmarznięta", "zameldowany": "zameldowana", "spóźniony": "spóźniona", "głodny": "głodna", "chory": "chora", "pijany": "pijana", "szczęśliwy": "szczęśliwa", "oburzony": "oburzona", "wdzięczny": "wdzięczna", "przyzwyczajony": "przyzwyczajona"}
 static var _gf_re: RegEx = null
+
+static var _gend_re: RegEx = null
 
 static func gfix(text: String, fem: bool) -> String:
 	if not fem: return text

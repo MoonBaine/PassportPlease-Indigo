@@ -197,12 +197,12 @@ func _window(w: float, dark: float) -> void:
 	_r(wx - 6, 166, 108, 1, C_BRASS)
 
 func _keyboard_board(f: Font) -> void:
-	_r(18, 64, 194, 100, C_WOOD_D)
-	_r(22, 68, 186, 92, C_WOOD)
+	_r(18, 64, 194, 138, C_WOOD_D)
+	_r(22, 68, 186, 130, C_WOOD)
 	_r(22, 68, 186, 2, Color("4a3828"))
 	for i in keys.size():
-		var cx := 36 + (i % 7) * 25
-		var cy := 82 + int(i / 7) * 40
+		var cx := 36 + (i % 8) * 23
+		var cy := 80 + int(i / 8) * 38
 		_r(cx, cy - 6, 4, 4, C_BRASS)
 		if keys[i][1]:
 			_r(cx - 3, cy, 10, 16, C_GOLD)
@@ -210,7 +210,7 @@ func _keyboard_board(f: Font) -> void:
 			_r(cx - 1, cy + 3, 4, 4, C_WOOD)   # otwór breloka
 		else:
 			_r(cx - 3, cy, 10, 16, Color("1c130b"))  # pusty hak: klucz u gościa
-		draw_string(f, Vector2(cx - 5, cy + 28), keys[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("c9c2a8"))
+		draw_string(f, Vector2(cx - 6, cy + 26), keys[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("c9c2a8"))
 
 func _poster_and_clock(w: float, f: Font) -> void:
 	# zegar ścienny z prawdziwą godziną gry

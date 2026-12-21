@@ -111,7 +111,6 @@ static func cancel_call() -> Dictionary:
 				cancel_done.call("Rezerwacja anulowana bez opłat, zgodnie z warunkami. Pokój wraca do puli, a czy pojawi się walk-in, nie wiadomo.", 0, 0, 7, 0.4)})
 			m.append({"label": "Zaproponuj zmianę terminu zamiast anulacji", "cls": "", "cb": func():
 				if randf() < 0.45:
-					res.arr_t = res.arr_t
 					G.end(e, {"txt": "Gość zgodził się zostawić rezerwację i przyjedzie, jak planował. Uratowałeś sprzedaż.", "jol": 2, "sat": 7, "no_review": true})
 				else:
 					e.pat -= 8

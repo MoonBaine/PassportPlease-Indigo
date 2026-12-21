@@ -26,9 +26,6 @@ static func fresh(key: String, a: Array, n: int = 4):
 	_mem[key] = hist
 	return v
 
-static func chance(p: float) -> bool:
-	return randf() < p
-
 static func r10(x: float) -> int:
 	return int(round(x / 10.0)) * 10
 
@@ -51,8 +48,3 @@ static func hhmm(m: int) -> String:
 static func fd(unix: int) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(unix)
 	return "%02d.%02d.%04d" % [d.day, d.month, d.year]
-
-static func shuffled(a: Array) -> Array:
-	var b := a.duplicate()
-	b.shuffle()
-	return b

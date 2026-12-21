@@ -3,9 +3,6 @@ class_name Incidents
 
 const BF_FEE := 65
 
-static func ends(g: Dictionary, m: String, f: String) -> String:
-	return f if g.get("fem", false) else m
-
 # ---------------- pogotowie ----------------
 static func medical() -> Dictionary:
 	var g := G.mk_guest(U.pick(["mid", "mid", "rich", "budget"]), {})
@@ -199,7 +196,6 @@ static func tip() -> Dictionary:
 	e.flags.no_walkout = true
 	e.flags.known = false
 	e.flags.evidence = false
-	var wrong_name: String = ("pani " if gb.get("fem", false) else "pan ") + gb.sur
 	var done := func(txt: String, a_sat: float, jol: int, rev: int, b_sat: float, err: bool):
 		ra.occ.sat = clampf(a_sat, 1.0, 10.0)
 		if rb.occ != null: rb.occ.sat = clampf(b_sat, 1.0, 10.0)

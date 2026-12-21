@@ -191,7 +191,8 @@ static func incoming() -> Dictionary:
 		m.append({"label": "Odrzuć", "cls": "danger", "cb": func():
 			mem(id).declined += 1
 			mem(id).last_day = G.S.day
-			rel_add(id, -2 if rel(id) >= 2 else -1)
-			G.end(e, {"txt": "Odmówiłeś. Relacja z %s spada%s." % [h.n, " mocniej, bo to był lojalny partner" if rel(id) >= 1 else ""], "jol": 0, "sat": 5, "no_review": true})})
+			var was: int = rel(id)
+			rel_add(id, -2 if was >= 2 else -1)
+			G.end(e, {"txt": "Odmówiłeś. Relacja z %s spada%s." % [h.n, " mocniej, bo to był lojalny partner" if was >= 2 else ""], "jol": 0, "sat": 5, "no_review": true})})
 		return m
 	return e

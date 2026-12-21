@@ -37,18 +37,6 @@ const WDNOTE := [
 	"Sobota: pełnia turystów.",
 	"Niedziela: wymeldowania całego hotelu, wieczorem pustawo. Za chwilę znów firmowa fala.",
 ]
-const PIOTR_STORIES := [
-	"Wczoraj w 305 goście zostawili pod łóżkiem dwanaście puszek po piwie, a w wannie coś, czego nawet nie umiem nazwać!",
-	"Pani z 212 ponoć wyprała w umywalce cały garnitur męża i powiesiła na lampie. Tak, na tej Edisona!",
-	"Był tu kiedyś taki jeden, co obsrał łóżko. Całe. Do tej pory mam sny.",
-	"W 208 zostawili pizzę w szafie na tydzień. Szafa jeszcze pachnie. Dla mnie to wyzwanie zawodowe!",
-	"Dziś rano w 301 ktoś ściągnął pościel i zrobił z niej coś na kształt namiotu. Z poduszkami jako ścianami!",
-	"Wiesz, że w minibarze potrafią chować skarpetki? Skarpetki! W minibarze!",
-	"Ten pan z Niemiec wyszedł o szóstej i zostawił w łazience cały zestaw do golenia i napis na lustrze pastą do zębów.",
-	"Goście z wieczoru kawalerskiego zamówili sobie tort i rozmazali go na ścianie. Cegła nie lubi kremu, ja mówię!",
-	"Kiedyś ktoś zostawił w pokoju żywego kraba. W Krakowie! Kraba!",
-	"A Bożena znowu przy kasie ogląda te filmiki z kotami. Tylko ja nic nie mówię.",
-]
 
 # narodowości: dane w NationsA / NationsB, składane przez Nations.build()
 static var NATS: Dictionary = Nations.build()

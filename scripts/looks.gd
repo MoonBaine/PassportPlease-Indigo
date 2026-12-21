@@ -177,7 +177,3 @@ static func set_outfit(L: Dictionary, oid: int) -> void:
 static func suit(L: Dictionary) -> void:
 	set_outfit(L, _pick([0, 1, 2, 5, 6]))
 	if L.fem and L.style in [10, 20]: L.style = 18
-
-static func outfit_name(L: Dictionary) -> String:
-	if not L.has("outfit"): return ""
-	return OUTFITS[L.outfit].n

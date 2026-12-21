@@ -407,7 +407,7 @@ static func _pio_resolve(opt: Dictionary) -> void:
 	if G.E != null: G.E.pat -= float(opt.get("pat", 4))
 	if not good:
 		s.rel.pio = clampi(s.rel.pio + mini(int(opt.get("r", 0)), 0) - 1, -10, 10)
-		G.E.pat -= 4.0
+		if G.E != null: G.E.pat -= 4.0
 		add(-0.4)
 		G.toast(str(opt.bad))
 		G.changed.emit()

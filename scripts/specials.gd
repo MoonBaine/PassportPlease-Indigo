@@ -31,8 +31,10 @@ static func time_for(id: String) -> int:
 static func load_defs() -> void:
 	if not defs.is_empty(): return
 	var f := FileAccess.open("res://data/specials.json", FileAccess.READ)
-	var arr: Array = JSON.parse_string(f.get_as_text())
-	for d in arr:
+	if f == null: return
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_ARRAY: return
+	for d in parsed:
 		defs[d.id] = d
 		order.append(d.id)
 

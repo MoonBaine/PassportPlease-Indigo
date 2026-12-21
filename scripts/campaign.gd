@@ -75,11 +75,11 @@ static func week_end() -> void:
 		for x in s.hist: avg += x.ratio
 		avg /= maxi(s.hist.size(), 1)
 		if avg >= 1.0:
-			rem = "Remanent: %d „darmowych” kaw się nie zgadza, ale %s nie zauważyła, bo hotel zarobił. " % [s.coffee_debt, G.nm("jol_short")]
+			rem += "Remanent: %d „darmowych” kaw się nie zgadza, ale %s nie zauważyła, bo hotel zarobił. " % [s.coffee_debt, G.nm("jol_short")]
 		else:
 			var pen := minf(10.0, 2.0 * s.coffee_debt)
 			s.jol = clampf(s.jol - pen, -20, 100)
-			rem = "Remanent: %s znalazła %d niepłatnych kaw przy słabych wynikach (−%d pkt). " % [G.nm("jol_short"), s.coffee_debt, int(pen)]
+			rem += "Remanent: %s znalazła %d niepłatnych kaw przy słabych wynikach (−%d pkt). " % [G.nm("jol_short"), s.coffee_debt, int(pen)]
 	if s.week >= MAX_WEEKS:
 		if rem != "": G.toast(rem)
 		month_end()
