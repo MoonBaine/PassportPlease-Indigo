@@ -10,6 +10,7 @@ Struktura:
 - scripts/chars.gd     Wiola, Tadek (awarie), Piotr, Bożena, prezes Filip (goście specjalni), awanturnicy, wracający goście
 - scripts/campaign.gd  rozdroże po tygodniu i zakończenia
 - scripts/ui.gd, scene_view.gd, face_view.gd, pixel.gd   warstwa wizualna (makiety pikselowe rysowane z prostokątów)
+- scripts/music.gd    muzyka w tle (autoload Music); pętla lo-fi z audio/music/, generator: tools/gen_lofi.py
 - scripts/bot.gd       bot testowy:  godot --headless --path . -- --bot [--smart]
 - config/names.json    imiona postaci, nazwa firmy i hotelu (podmień tutaj)
 

@@ -13,7 +13,7 @@ Kolejność: najpierw rzeczy widoczne w każdej sekundzie gry.
 4. Postacie stałe: Jolanta, Bożena, Tadek, Wiola, Piotr, Filip, 4 portierów (portret + sprite).
 5. Dokumenty: paszport, dowód, rezerwacja (już rysowane w kodzie, do przeniesienia na sprite).
 6. UI: ramki, przyciski, ikony statusów pokoju, chipy, modale w jednym stylu.
-7. Animacje: wejście gościa, mowa (migotanie ust), stempel, podpis. Dźwięki: dzwonek, stempel, telefon.
+7. Animacje: wejście gościa, mowa (migotanie ust), stempel, podpis. Dźwięki: stempel, telefon (muzyka lobby lo-fi i dzwonek przy zameldowaniu już są: `Music`, `Sfx`, `tools/gen_lofi.py`, `tools/gen_bell.py`; kolejne efekty dopisz do `Sfx.SOUNDS`).
 8. Ekrany specjalne: Night Audit, awans, zakończenia (po jednej ilustracji).
 
 ## 3. Rozgrywka
