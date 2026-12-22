@@ -205,6 +205,27 @@ func _ready() -> void:
 		var ok: bool = G.has_save()
 		var loaded: bool = G.load_game()
 		print("SAVETEST saved=%s loaded=%s same=%s day=%d" % [ok, loaded, var_to_str(G.S) == before, G.S.day])
+		# te same słowniki muszą być wspólne także po wczytaniu, inaczej status rezerwacji zmienia się tylko w kopii
+		var refs := 0
+		var broken := 0
+		G.S.grp.append({"label": "test", "arr": 3, "res": [G.S.book[0]], "attr": 0.0})
+		G.S.bumped.append({"res": G.S.book[1], "comp": 0, "forced": false})
+		G.S.queue.append({"kind": "special", "id": "repair", "t": 1400, "room": G.S.rooms[0].id, "res": "ok"})
+		for r in G.S.rooms:
+			if r.occ != null:
+				G.S.queue.append({"kind": "checkout", "room": r, "occ": r.occ, "t": 1401})
+				break
+		G.save_game()
+		G.load_game()
+		for it in G.S.queue + G.S.grp.map(func(x): return {"res": x.res[0]}) + G.S.bumped:
+			if typeof(it.get("res")) == TYPE_DICTIONARY:
+				refs += 1
+				if not G.S.book.any(func(b): return is_same(b, it.res)): broken += 1
+			if typeof(it.get("room")) == TYPE_DICTIONARY:
+				refs += 1
+				if not G.S.rooms.any(func(x): return is_same(x, it.room) and is_same(x.occ, it.occ)): broken += 1
+		G.cancel_res(G.S.book[0], 0.0)
+		print("SAVETEST refs=%d broken=%d" % [refs, broken])
 		get_tree().quit()
 	elif "--checkout" in OS.get_cmdline_user_args():   # próbka wymeldowań i rozmów z Wiolą/Piotrem w konsoli
 		G.new_game()
@@ -942,7 +963,10 @@ func update_rel() -> void:
 	rel_box.add_child(lbl("%s dziś: %s" % [G.nm("boz"), ("czepia się" if (bm > 0.4 or S.boz.alert > 0) else ("ogląda kotki" if bm < -0.35 else "neutralna"))], 13, TXT))
 	rel_box.add_child(subhead("TY", C_TEAM))
 	rel_box.add_child(lbl("Zdrowie %d%%%s · haki na Bożenę %d · plotki %d" % [S.hp, " (kontuzja)" if S.injury > 0 else "", S.evidence, S.rumors], 13, MUT, true))
-	rel_box.add_child(lbl("Portier: %s · prowizje %s · wynik awansowy %d/%d · frustracja %d/4" % [D.PORTERS[S.porter].n, U.zl(S.kick), int(Campaign.raise_score()), int(Campaign.NEED_PROMO), S.frus], 13, MUT, true))
+	rel_box.add_child(lbl("Portier: %s · prowizje %s · frustracja %d/4" % [D.PORTERS[S.porter].n, U.zl(S.kick), S.frus], 13, MUT, true))
+	if S.act == 1:
+		rel_box.add_child(lbl("Do awansu: %d/%d pkt · Jolanta %d/%d" % [int(Campaign.raise_score()), int(Campaign.NEED_PROMO), int(S.jol), int(Campaign.NEED_JOL)], 13, POS if Campaign.promo_ok() else GOLD, true))
+		rel_box.add_child(btn("Co liczy się do awansu?", func(): if not G.modal_open: Campaign.show_goal()))
 	Hotels.init()
 	var hs: Array = []
 	for hid in Hotels.LIST: hs.append("%s %+d" % [Hotels.LIST[hid].n.split(" ")[0], Hotels.rel(hid)])
@@ -1054,7 +1078,7 @@ func intro() -> void:
 		btns.append({"label": "Akt II z wątkiem romansu (test)", "cb": func(): G.new_game_act2(true), "cls": "", "id": "act2love"})
 	if G.has_save():
 		btns.append({"label": "Wczytaj zapis (początek ostatniej doby)", "cb": func(): if not G.load_game(): G.new_game(), "cls": "", "id": "load"})
-	G.modal({"title": "PASSPORT, PLEASE!", "text": "RECEPCJA · %s\n\nJesteś Arek. Na recepcji stoisz od lat i widziałeś już wszystko: gości bez rezerwacji, rezerwacje bez gości, kierowników z nowymi pomysłami co miesiąc. Tym razem miarka się przebrała. Po dziesięciu latach w firmie nie dostałeś podwyżki, premia świąteczna wystarczyła na choinkę bez bombek, a w losowaniu pobytu w hotelu za granicą na wigilii pracowniczej wyciągnięto każdego, tylko nie Ciebie.\n\nPostanowiłeś, że od dziś to Ty trzymasz tę recepcję w garści. Albo coś się zmieni, albo składasz wypowiedzenie.\n\nW tygodniu przedświątecznym Kraków pęka w szwach. Jolanta zmienia ceny w ciągu dnia i chce 100%% obłożenia po jak najlepszej cenie. Wiola sprząta i narzeka, Tadek naprawia albo mówi „przecież działa”, Piotr gada, Bożena ma humory, a prezes Filip przysyła gości, którym nie wolno odmówić. Każda decyzja zostawia opinię i zmienia relacje.\n\nSpacja = pauza. Gra fanowska, postacie fikcyjne, grafika to makiety do podmiany na docelowe sprite’y." % G.nm("hotel").to_upper(),
+	G.modal({"title": "PASSPORT, PLEASE!", "text": "RECEPCJA · %s\n\nJesteś Arek. Na recepcji stoisz od lat i widziałeś już wszystko: gości bez rezerwacji, rezerwacje bez gości, kierowników z nowymi pomysłami co miesiąc. Tym razem miarka się przebrała. Po dziesięciu latach w firmie nie dostałeś podwyżki, premia świąteczna wystarczyła na choinkę bez bombek, a w losowaniu pobytu w hotelu za granicą na wigilii pracowniczej wyciągnięto każdego, tylko nie Ciebie.\n\nPostanowiłeś, że od dziś to Ty trzymasz tę recepcję w garści. Albo coś się zmieni, albo składasz wypowiedzenie. Masz na to %d tygodnie. Do awansu na zastępcę potrzebujesz %d punktów i zadowolenia Jolanty na poziomie co najmniej %d, a gdy spadnie ono do zera, wylatujesz. Uważaj też na plotki, bo w tym hotelu potrafią skończyć karierę.\n\nPrzed świętami Kraków pęka w szwach. Jolanta zmienia ceny w ciągu dnia i chce 100%% obłożenia po jak najlepszej cenie. Wiola sprząta i narzeka, Tadek naprawia albo mówi „przecież działa”, Piotr gada, Bożena ma humory, a prezes Filip przysyła gości, którym nie wolno odmówić. Każda decyzja zostawia opinię i zmienia relacje.\n\nSpacja = pauza. Gra fanowska, postacie są fikcyjne." % [G.nm("hotel").to_upper(), Campaign.MAX_WEEKS, int(Campaign.NEED_PROMO), int(Campaign.NEED_JOL)],
 		"buttons": btns})
 
 func show_modal(d: Dictionary) -> void:

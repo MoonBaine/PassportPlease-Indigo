@@ -40,7 +40,8 @@ static func pick_issue(safe := false) -> String:
 
 static func build_checkin(it: Dictionary) -> Dictionary:
 	var res: Dictionary = it.res
-	var g := G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur, "eth": res.get("eth", "")})
+	var kept: Dictionary = it.get("kept", {})   # gość wraca po bagaż: to ta sama osoba z tymi samymi dokumentami
+	var g: Dictionary = kept.g if kept.has("g") else G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur, "eth": res.get("eth", "")})
 	var e := G.new_enc("checkin", g)
 	e.res = res
 	e.sat = 8.0
@@ -54,19 +55,22 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 	e.biz = res.biz
 	var rg = G.reg_of(res.regular) if res.regular >= 0 else null
 	# stały gość lub członek programu IHG prawie nigdy nie jest oszustem
-	if (rg != null or res.tier >= 0) and randf() < 0.99:
+	if kept.is_empty() and (rg != null or res.tier >= 0) and randf() < 0.99:
 		e.safe = true
 		res.fake = false
 	if rg != null:
 		e.reg = rg
 		g.look = rg.look
-		g.id.look = rg.look
+		if kept.is_empty(): g.id.look = rg.look
 	e.title = "Zameldowanie · rezerwacja " + res.code
 	e.hint = U.pick(D.HINTS[res.wallet])
 	if rg != null: e.hint = "Znajoma twarz: to już %d. pobyt. %s" % [rg.visits + 1, e.hint]
 	if res.get("stored", false): e.sat -= 0.2
 	if res.get("grudge", false): e.sat -= 2.0
-	if res.get("fake", false):
+	if not kept.is_empty():
+		for k in kept: e[k] = kept[k]
+		e.chat_done = true
+	elif res.get("fake", false):
 		apply_issue(e, "none")
 		e.issue = {"k": "fakecard", "fraud": true}
 		g.card_bad = true
@@ -84,9 +88,19 @@ static func build_checkin(it: Dictionary) -> Dictionary:
 	if e.tier >= 2:
 		e.decay *= {2: 1.1, 3: 1.3, 4: 1.5}[e.tier]
 		if e.tier_known and e.tier >= 3: e.hint += " Członek %s spodziewa się szybkiej obsługi." % D.TIERS[e.tier]
-	make_chatty(e)
+	if kept.is_empty(): make_chatty(e)
 	setup(e)
 	return e
+
+# Co zostaje po oddaniu bagażu do przechowalni: gość, dokumenty, zadane pytania i pobrane płatności. Reszta (cierpliwość, pokój, wczesny check-in) zaczyna się od nowa.
+const KEEP := ["g", "issue", "no_id", "safe", "explained", "alt_shown", "alt_exp", "tier", "tier_known", "asked_tier", "recog", "amen", "amen_cost", "joined", "signup_tried", "signup_n", "signup_up", "late_deal",
+	"asked_inv", "greeted", "asked_tour", "tour_yes", "asked_up", "upsold", "type", "price", "asked_bf", "breakfast", "paid", "trust", "tags"]
+
+static func keep_of(e: Dictionary) -> Dictionary:
+	var k := {}
+	for f in KEEP:
+		if e.has(f): k[f] = e[f]
+	return k
 
 # ---- gadatliwy gość: chce rekomendacji, a Ty możesz pogadać, zbyć albo oddelegować ----
 static func make_chatty(e: Dictionary) -> void:
@@ -164,6 +178,7 @@ static func walkin_from(old: Dictionary, price: int) -> Dictionary:
 	e.biz = false
 	apply_issue(e, "none")
 	if old.get("nk", "") == "fake":
+		e.transfer = false   # to nie jest gość odebrany konkurencji, tylko oszust
 		e.issue = {"k": "fakecard", "fraud": true}
 		e.g.card_bad = true
 	e.say = "„No dobrze, skoro cena jest taka, zostaję u Państwa.”"
@@ -171,6 +186,11 @@ static func walkin_from(old: Dictionary, price: int) -> Dictionary:
 	return e
 
 static func build_walkin(it: Dictionary = {}) -> Dictionary:
+	if it.has("from"):   # gość przyjęty przez telefon od innego hotelu: imię, pokój i cena są już ustalone
+		var fe := walkin_from(it.from, it.from.price)
+		fe.transfer = false   # punkty za przyjęcie padły już przy telefonie
+		fe.say = "„Dzień dobry, %s. Przysłała mnie recepcja %s, podobno mają tu Państwo dla mnie pokój za %s za noc.”" % [it.from.g.name, it.from.hotel, U.zl(it.from.price)]
+		return fe
 	var wallet: String = G.pick_wallet()
 	var g := G.mk_guest(wallet)
 	var want: Array = []
@@ -430,12 +450,13 @@ static func menu(e: Dictionary) -> Array:
 				e.sat -= 2.5
 				e.pat -= 15
 				if not e.res.get("nonref", false) and randf() < 0.1:
+					e.res.status = "lost"
 					G.end(e, {"txt": "Gość: „Płacę (zapisuję się) za wcześniejszy pokój, a Pan odsyła mnie z bagażem na miasto?!” Zabrał walizki, zrezygnował z rezerwacji i obiecał napisać, co o tym myśli. Opinia w drodze.", "sat": 1.5, "jol": -3, "tags": ["upgrade", "rude"], "err": true})
 					return
 				e.res.grudge = true
 				G.say("„Dobrze, pójdę, ale jestem zdumiony. Wrócę o 15:00 i proszę, żeby pokój był gotowy.” (gość ma żal, wraca z pretensją)")
 			e.res.stored = true
-			G.end(e, {"txt": "Bagaż trafił do przechowalni, gość pójdzie na kawę i wróci o 15:00. Pokój będzie czekał.", "sat": 6.5, "jol": 0, "no_review": true, "requeue": e.res})})
+			G.end(e, {"txt": "Bagaż trafił do przechowalni, gość pójdzie na kawę i wróci o 15:00. Pokój będzie czekał.", "sat": 6.5, "jol": 0, "no_review": true, "requeue": e.res, "kept": keep_of(e)})})
 	if e.kind in ["checkin", "walkin"]:
 		m.append({"label": "Zaproponuj wycieczkę lub transfer (prowizja dla Ciebie)%s" % st(e.get("asked_tour", false), e.get("tour_yes", false)), "cls": "", "dis": e.get("asked_tour", false), "cb": func(): offer_tour(e)})
 	m.append({"label": ("Pokój: %s (zmień)" % e.room.id) if e.get("room") != null else "Wybierz pokój", "cls": "", "cb": func(): pick_room(e)})
@@ -464,7 +485,10 @@ static func menu(e: Dictionary) -> Array:
 		m.append({"label": "Brak pokoju: przenieś TEGO gościa do hotelu partnerskiego", "cls": "", "cb": func():
 			Bump.negotiate(e.res, null, func():
 				e.res.status = "bumped"
-				G.end(e, {"txt": "Gość przeniesiony do hotelu partnerskiego (to ten, który stał przy ladzie – bo nie zdecydowałeś wcześniej).", "sat": 5, "jol": -2, "no_review": true}), func(): pass)})
+				G.end(e, {"txt": "Gość przeniesiony do hotelu partnerskiego (to ten, który stał przy ladzie – bo nie zdecydowałeś wcześniej).", "sat": 5, "jol": -2, "no_review": true}), func(): G.say("„I co, gdzie w końcu będę dziś spać?” (gość nadal stoi przy ladzie)"))})
+	if e.kind == "walkin" and e.get("deal", false) and no_room_for(e):
+		m.append({"label": "Przeproś: nie ma już wolnego pokoju", "cls": "", "cb": func():
+			G.end(e, {"txt": "Hotel jest pełny, więc gość musi szukać noclegu gdzie indziej. Umówiliście się na pokój, którego nie było.", "sat": 4, "jol": -1, "why": "obiecany pokój, którego nie było", "no_review": true})})
 	m.append({"label": "Odmów zameldowania", "cls": "danger", "cb": func(): refuse(e)})
 	m.append({"label": "Wezwij ochronę", "cls": "danger", "cb": func(): security(e)})
 	return m
@@ -607,7 +631,7 @@ static func build_noshow(it: Dictionary) -> Dictionary:
 	e.price = res.rate
 	e.title = "No-show · rezerwacja %s" % res.code
 	e.hint = "Recepcja pusta. Telefon do gościa bez odpowiedzi."
-	e.say = "Jest %s. Rezerwacja na nazwisko %s (%s, %s/noc, płatność: %s) nie została zrealizowana. Możesz spróbować obciążyć pierwszą noc. Jeśli się uda, pokój zostaje zablokowany i liczy się do obłożenia. Jeśli nie, pokój zostaje pusty." % [U.hhmm(G.S.clock), res.name, D.TYPES[res.type].n, U.zl(res.rate), res.pay]
+	e.say = "Jest %s. Rezerwacja na nazwisko %s (%s, %s/noc, płatność: %s) nie została zrealizowana. Możesz spróbować obciążyć pierwszą noc. Jeśli się uda, pokój zostaje zablokowany i liczy się do obłożenia. Jeśli nie, pokój zostaje pusty." % [U.hhmm(G.S.clock), res.name, D.TYPES[res.type].n, U.zl(res.rate), Bump.PAYT.get(res.pay, res.pay)]
 	e.flags.no_walkout = true
 	e.issue = {"k": "none", "fraud": false}
 	e.tries = 0
@@ -619,7 +643,7 @@ static func build_noshow(it: Dictionary) -> Dictionary:
 static func noshow_menu(e: Dictionary) -> Array:
 	var res: Dictionary = e.res
 	var m: Array = []
-	m.append({"label": "Obciąż pierwszą noc (%s)" % U.zl(res.rate), "cls": "good", "cb": func():
+	m.append({"label": "Obciąż pierwszą noc (%s)%s" % [U.zl(res.rate), " – terminal odrzucił" if e.tries >= 2 else ""], "cls": "good", "dis": e.tries >= 2, "cb": func():
 		e.tries += 1
 		var p: float = {"prepaid": 1.0, "vcc": 0.85, "invoice": 0.7, "hotel": 0.55}[res.pay]
 		if e.tries > 1: p *= 0.4
@@ -922,9 +946,7 @@ static func check_in(e: Dictionary) -> void:
 				txt.append("Zapomniałeś o welcome amenity dla Platinum/Diamond! Standard marki mówi jasno.")
 	var tr: Dictionary = e.get("trust", {})
 	var runner := false
-	if iss.fraud and iss.k == "fakecard" and e.get("paid", false) and tr.is_empty():
-		txt.append("Karta była podejrzana, ale gość zapłacił gotówką. Hotel nic nie traci, więc nie ma problemu.")
-	elif iss.fraud and iss.k == "fakecard" and not tr.is_empty():
+	if iss.fraud and iss.k == "fakecard" and not tr.is_empty():
 		runner = randf() < 0.85
 		bad = runner
 		txt.append("Zaufałeś gościowi (depozyt %s). Okaże się przy wymeldowaniu." % U.zl(tr.paid))
@@ -953,13 +975,23 @@ static func check_in(e: Dictionary) -> void:
 		if not (iss.fraud and iss.k == "fakecard"): runner = randf() < 0.12
 		bad = bad or runner
 		unpaid = not runner
+	if bad: unpaid = false   # stratę zapisze depart_room jako chargeback, więc nie może jej drugi raz policzyć rachunek
+	var no_dep := false
+	if unpaid and e.get("res") != null and e.res.pay in ["prepaid", "vcc"]:
+		# pobyt opłacony z góry: brakuje tylko depozytu, gość nie jest nic winien
+		unpaid = false
+		if not e.tags.has("porter") and not bad:
+			jol -= 1
+			no_dep = true
+			txt.append("Pobyt jest opłacony z góry, ale nie pobrałeś depozytu. %s wolałaby mieć zabezpieczenie." % G.nm("jol_short"))
 	if unpaid: txt.append("Nie pobrano płatności – sprawdź przy wymeldowaniu, czy gość zapłacił.")
+	# cenę rezerwacji ustala dział sprzedaży, więc recepcjonistę ocenia się tylko za cenę, którą sam wynegocjował
 	var ratio: float = float(rate) / G.rack(rm.type)
-	jol += clampf((ratio - 0.95) * 5.0, -2.0, 2.0)
+	if e.kind == "walkin": jol += clampf((ratio - 0.95) * 5.0, -2.0, 2.0)
 	if e.kind == "walkin" and ratio >= 1.08:
 		jol += clampf((ratio - 1.0) * 8.0, 0.0, 3.0)
 		txt.append("Walk-in sprzedany powyżej katalogu – %s zacierają ręce." % G.nm("jol_short"))
-	if rate < G.rack(rm.type) * 0.8: G.S.today.deepDisc += 1
+	if e.kind == "walkin" and rate < G.rack(rm.type) * 0.8: G.S.today.deepDisc += 1
 	if e.kind == "walkin":
 		G.S.today.walk_sold += 1
 		G.S.today.best_walkin = maxi(G.S.today.best_walkin, rate)
@@ -973,7 +1005,9 @@ static func check_in(e: Dictionary) -> void:
 	if e.get("res") != null: e.res.status = "arrived"
 	if D.TYPES[rm.type].tier >= 3: G.S.today.premium += 1
 	if not bad and sat >= 8.0: tags.append("kind")
-	G.end(e, {"txt": " ".join(txt) + " Opinia gościa pojawi się dopiero po wymeldowaniu.", "sat": 5.0 if bad else sat, "jol": int(round(jol)), "tags": tags, "rev": rev, "no_review": true, "err": err, "store": occ})
+	var o := {"txt": " ".join(txt) + " Opinia gościa pojawi się dopiero po wymeldowaniu.", "sat": 5.0 if bad else sat, "jol": int(round(jol)), "tags": tags, "rev": rev, "no_review": true, "err": err, "store": occ}
+	if no_dep and int(round(jol)) == -1: o["why"] = "brak depozytu"
+	G.end(e, o)
 
 static func refuse(e: Dictionary) -> void:
 	var iss: Dictionary = e.issue

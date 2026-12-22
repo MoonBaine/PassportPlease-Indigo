@@ -1,5 +1,5 @@
 class_name Hotels
-# Sieć hoteli w Krakowie: relacje (−5…+5), zapełnienie zależne od profilu i dnia, telefony przy overbookingu,
+# Sieć hoteli w Krakowie: relacje (−10…+10), zapełnienie zależne od profilu i dnia, telefony przy overbookingu,
 # prośby innych hoteli o przyjęcie ich gości. Używamy tylko nazw hoteli, bez postaci.
 
 const LIST := {
@@ -174,8 +174,8 @@ static func incoming() -> Dictionary:
 	e.say = "„Dzień dobry, tu recepcja %s. Mamy problem z pokojem (awaria), czy przyjmiecie naszego gościa, %s? %s”" % [h.n, g.name, {"chetna": "Będziemy bardzo wdzięczni.", "oschla": "Proszę o szybką decyzję.", "cwaniak": "Przecież nic wam nie ubędzie."}[h.charm]]
 	e.docs = func(): return []
 	var go := func(prem: float, txt: String, jol: int, relup: int):
-		G.S.queue.append({"kind": "walkin", "t": G.S.clock + U.ri(40, 150), "type": ty, "prem": prem})
-		G.S.queue.sort_custom(func(a, b): return a.t < b.t)
+		var from := {"g": g, "type": ty, "nights": U.ri(1, 3), "lux": randf() < 0.25, "hint": U.pick(D.HINTS[wallet]), "price": U.r10(G.rack(ty) * prem), "hotel": h.n}
+		G.queue_at({"kind": "walkin", "t": G.S.clock + U.ri(40, 150), "from": from})
 		rel_add(id, relup)
 		mem(id).taken += 1
 		mem(id).last_day = G.S.day

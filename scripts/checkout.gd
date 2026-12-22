@@ -152,17 +152,28 @@ static func finish(e: Dictionary, occ: Dictionary, o: Dictionary, amt: int) -> v
 	for t in occ.tags:
 		if not tg.has(t): tg.append(t)
 	o.tags = tg
-	var w: int = int(o.get("waive", 0))
-	if w > 0 and not o.get("waive_sure", false):
-		var T: Dictionary = G.S.today
-		T["waived"] = float(T.get("waived", 0.0)) + w
-		T["waived_n"] = int(T.get("waived_n", 0)) + 1
 	if amt <= 0:
+		_count_waived(o)
 		G.end(e, o)
 		return
-	G.ask_pay(e, amt, "rachunek", func(): G.end(e, o), func():
+	G.ask_pay(e, amt, "rachunek", func():
+		_count_waived(o)
+		G.end(e, o), func():
 		G.S.today.extra -= e.owed
-		G.end(e, finish_fail(e, occ)))
+		G.end(e, finish_fail(e, occ)), func():
+		# powrót nie jest darmowy, bo gość już usłyszał jedną kwotę
+		e.pat -= 8
+		e.sat -= 0.4
+		G.S.clock += 2
+		G.say("„To ile w końcu mam zapłacić?” (gość czeka, aż jeszcze raz przejrzysz rachunek)"))
+
+# budżet dobrej woli liczy się dopiero wtedy, gdy rachunek jest zamknięty
+static func _count_waived(o: Dictionary) -> void:
+	var w: int = int(o.get("waive", 0))
+	if w <= 0 or o.get("waive_sure", false): return
+	var T: Dictionary = G.S.today
+	T["waived"] = float(T.get("waived", 0.0)) + w
+	T["waived_n"] = int(T.get("waived_n", 0)) + 1
 
 static func finish_fail(e: Dictionary, occ: Dictionary) -> Dictionary:
 	var o := {"txt": "Płatność nie doszła do skutku. Gość wyszedł z długiem%s, a Ty z notatką do Jolanty." % ((" (%s za pobyt przepadło)" % U.zl(e.owed)) if e.owed > 0 else ""), "sat": 4, "jol": -3 if e.owed == 0 else -5, "tags": ["fair"], "err": true}
@@ -292,7 +303,8 @@ static func _act(e: Dictionary, occ: Dictionary, act: String) -> void:
 				o.jol = -1
 				o.tags = ["fair", "rude"]
 				o.waive = amt
-				e.pat -= 18
+				if not e.flags.get("stub_hit", false): e.pat -= 18
+				e.flags["stub_hit"] = true
 			elif legit:
 				if proof == "legit":
 					o.txt = "Pokazałeś dowód i pobrałeś pełną kwotę. Gość przyznał się do pomyłki%s." % (", choć niechętnie" if temp in ["liar", "fiery"] else "")
@@ -314,8 +326,7 @@ static func _act(e: Dictionary, occ: Dictionary, act: String) -> void:
 				o.why = "obciążono gościa za coś, czego nie wziął" + (", a dowód to pokazywał" if proof == "illegit" else "")
 				o.err = true
 				o.tags = ["fair", "refund"]
-				o.rev = items_total - amt
-				removed = amt
+				o.rev = items_total - amt   # zwrot przyjdzie później; przy ladzie gość płaci całość, więc kwota nie zdradza, kto miał rację
 		"waive", "voucher":
 			removed = amt
 			var voucher: int = 25 if act == "voucher" else 0

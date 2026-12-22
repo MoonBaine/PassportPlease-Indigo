@@ -75,7 +75,7 @@ static func daily() -> void:
 		if gr.arr == s.day:
 			var lost := 0
 			for r in gr.res:
-				if r.status == "booked" and randf() < gr.attr:
+				if r.status == "booked" and r.arr == gr.arr and randf() < gr.attr:
 					G.cancel_res(r, 0.3)
 					lost += 1
 			if lost > 0: s.pay_lines.append("Grupa %s przyjeżdża, ale %d pokoi odpadło (zgodnie z klauzulą)." % [gr.label, lost])

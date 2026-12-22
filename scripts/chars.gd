@@ -404,12 +404,16 @@ static func filip() -> Dictionary:
 		return [
 			{"label": "Najlepsze dostępne pokoje (Apartament, potem Premium)", "cls": "good", "cb": func(): place.call("Prezes będzie zadowolony.", ["APT", "PRM", "SUP", "STD"], 1.0, 1, 1)},
 			{"label": "Dwa Standardy (oszczędzaj Apartament dla płacących)", "cls": "", "cb": func():
-				if randf() < 0.45:
+				# telefon od prezesa dopiero po zakwaterowaniu, inaczej kara wracała przy każdym kliknięciu w pełnym hotelu
+				if not G.free_rooms("STD").is_empty() or not G.free_rooms("SUP").is_empty():
+					if randf() >= 0.45:
+						place.call("Poszło po cichu.", ["STD", "SUP"], 1.0, 0, 2)
+						return
 					G.S.rel.fil = clampi(G.S.rel.fil - 1, -10, 10)
 					G.S.today.incidents += 0
 					G.S.jol = clampf(G.S.jol - 6.0, -20, 100)
 					G.toast("%s zadzwonił do Jolanty: „co to za Standardy dla moich ludzi?!” (−6 pkt)" % G.nm("fil"))
-				place.call("Poszło po cichu.", ["STD", "SUP"], 1.0, 0, 2)},
+				place.call("Goście marudzą, że to nie Suite.", ["STD", "SUP"], 1.0, 0, 2)},
 			{"label": "Przenieś płacącego gościa do hotelu partnerskiego (−350 zł), zwolnij Apartament", "cls": "", "cb": func():
 				var ste: Array = G.S.rooms.filter(func(r): return r.type == "APT" and r.occ != null)
 				if ste.is_empty():
@@ -417,12 +421,14 @@ static func filip() -> Dictionary:
 					return
 				var r: Dictionary = ste[0]
 				r.occ = null
-				G.mark_dirty(r, G.S.clock)
+				r.ready = G.S.clock   # ekspresowe sprzątanie, żeby goście prezesa mieli dokąd wejść
+				G.S.clock += 20
 				G.S.today.extra -= 350
 				place.call("Płacący gość został „zaopiekowany” w hotelu partnerskim. Niezbyt elegancko.", ["APT", "PRM"], 1.0, 1, 0)},
 			{"label": "Poproś o dokumenty i dane do faktury", "cls": "danger", "cb": func():
 				G.end(e, {"txt": "Goście prezesa spojrzeli na Ciebie, jakbyś poprosił o zdjęcie z dzieciństwa. Prezes dowie się o wszystkim jeszcze dziś.", "sat": 3, "jol": -3, "rel": {"fil": -2}, "no_review": true, "err": true})},
-		]
+		] + ([{"label": "Zadzwoń do prezesa: hotel jest pełny co do pokoju", "cls": "", "cb": func():
+			G.end(e, {"txt": "Prezes długo milczał. „Pełny? To chyba dobrze.” Goście pojechali do Sheratona, a on zapamięta, że tym razem się nie dało.", "sat": 5, "jol": 0, "rel": {"fil": -1}, "no_review": true})}] if G.free_rooms().is_empty() else [])
 	return e
 
 # ---------------- awanturnicy z ulicy ----------------

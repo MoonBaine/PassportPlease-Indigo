@@ -22,6 +22,9 @@ Start: przeczytaj `ROADMAP.md` i `scripts/game.gd`.
 - Wymeldowania: `Checkout.build` (spór, faktura zamiast paragonu, zwykłe, zgubione rzeczy, hałas). Zdejmowanie niepewnych pozycji liczy się do `S.today.waived` (budżet dobrej woli, rozliczany w `close_day`).
 - Zdarzenia losowe `Incidents` (`medical` z karetką za oknem przez `S.amb`, `joiner_new`, `joiner_late` dla `occ.silent_joiner`). Rezerwacja ma `board` (RO/BB) i `pax`; przy BB nie ma sprzedaży śniadań.
 - Mowa gości w rodzaju żeńskim poprawia `Talk.gfix` (wyświetlanie w `update_speech`). Zapis doby: `G.save_game()` / `G.load_game()` w `user://save.dat` (w przeglądarce IndexedDB, lokalnie); test `-- --savetest`.
+- Zapis rozdziela wspólne słowniki na kopie, dlatego `load_game` woła `G.relink()`. Gdy dodasz do stanu nowe pole trzymające rezerwację, pokój lub grupę, dopisz je tam; `--savetest` pokazuje `broken=0`, gdy powiązania są całe.
+- Pozycje kolejki porównuj z rezerwacją przez `G.is_res_item(it, res)` (zdarzenie `repair` ma w `res` napis). Statusy rezerwacji: booked, arrived, refused, bumped, cancelled, noshow, lost.
+- Cenę rezerwacji ustala sprzedaż: punkty i `deepDisc` za stawkę liczą się tylko przy walk-inach. Wynik awansowy ma jedno źródło: `Campaign.score_parts()`, warunki w `Campaign.promo_ok()`.
 - Tryb testowy (`G.test_mode()`): w przeglądarce dopisz `?test` do adresu, na desktopie `--test`; pokazuje przyciski skrótu do Aktu II na ekranie startowym.
 - Spory i donosy między prawdziwymi gośćmi: `Incidents.noise`, `Incidents.tip` (palenie, zwierzę, dodatkowa osoba, telewizor, balkon) oraz `Hidden.dispute`. Rozmowy z Bożeną, Tadkiem i Jolantą mają opcje zależne od `Crew.tier()`.
 - Hotele partnerskie (`Hotels`) odpowiadają raz na dobę; po odmowie nie można dzwonić ponownie.

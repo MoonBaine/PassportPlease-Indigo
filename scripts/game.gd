@@ -82,6 +82,11 @@ func room_by_id(id: String) -> Dictionary:
 		if r.id == id: return r
 	return {}
 
+# czy pozycja kolejki dotyczy tej rezerwacji (zdarzenie „repair” trzyma w polu res napis, nie rezerwację)
+func is_res_item(it: Dictionary, res: Dictionary) -> bool:
+	var r = it.get("res")
+	return typeof(r) == TYPE_DICTIONARY and r.get("id", -1) == res.id
+
 func queue_at(it: Dictionary) -> void:
 	var pos: int = S.queue.size()
 	for i in range(S.qi, S.queue.size()):
@@ -456,7 +461,7 @@ func forecast() -> Array:
 func bump_res(res: Dictionary, comp: int, forced: bool, sug, pcost: int = 250, hname: String = "hotelu partnerskiego") -> String:
 	res.status = "bumped"
 	for i in range(S.qi, S.queue.size()):
-		if S.queue[i].has("res") and S.queue[i].res == res:
+		if is_res_item(S.queue[i], res):
 			S.queue.remove_at(i)
 			break
 	var tier: int = res.tier
@@ -525,7 +530,7 @@ func start_day() -> void:
 		var o: Dictionary = r.occ
 		o.leave_at = 840 if o.get("late_deal", false) else U.ri(470, 680)
 		o.enc = false
-		if o.corp or o.long or o.ghost: continue
+		if o.corp or o.long or o.ghost or o.bad: continue   # oszust wychodzi po cichu, stratę zapisuje depart_room
 		if o.unpaid or (enc_n < 3 and randf() < 0.45):
 			o.enc = true
 			enc_n += 1
@@ -535,7 +540,7 @@ func start_day() -> void:
 	var late_n := 0
 	for r in deps:
 		var o2: Dictionary = r.occ
-		if o2.enc or o2.corp or o2.long or o2.ghost or late_n >= 3 or o2.get("late_deal", false): continue
+		if o2.enc or o2.bad or o2.corp or o2.long or o2.ghost or late_n >= 3 or o2.get("late_deal", false): continue
 		if randf() < 0.3:
 			o2.leave_at = 720
 			late_n += 1
@@ -652,11 +657,31 @@ func load_game() -> bool:
 	f.close()
 	if typeof(d) != TYPE_DICTIONARY or not d.has("day") or not d.has("rooms"): return false
 	S = d
+	relink()
 	E = null
 	sync_rooms()
 	changed.emit()
 	brief("am")
 	return true
+
+# Zapis rozdziela wspólne słowniki na kopie: po wczytaniu kolejka i grupy muszą znów wskazywać na te same rezerwacje, pokoje i gości.
+func relink() -> void:
+	var by_id := {}
+	for res in S.book: by_id[res.id] = res
+	for it in S.queue:
+		if typeof(it.get("res")) == TYPE_DICTIONARY: it.res = by_id.get(it.res.id, it.res)
+		if typeof(it.get("room")) == TYPE_DICTIONARY:
+			var rm := room_by_id(it.room.id)
+			if not rm.is_empty():
+				it.room = rm
+				if it.has("occ") and rm.occ != null: it.occ = rm.occ
+	for gr in S.grp:
+		for i in gr.res.size(): gr.res[i] = by_id.get(gr.res[i].id, gr.res[i])
+	for it in S.queue:
+		if not it.has("gr"): continue
+		for gr in S.grp:
+			if gr.arr == it.gr.arr and gr.res[0].id == it.gr.res[0].id: it.gr = gr
+	for b in S.bumped: b.res = by_id.get(b.res.id, b.res)
 
 # Skrót do testów: zaczyna od wejścia w Akt II, tak jakby Akt I był już za Tobą (romans opcjonalnie).
 func new_game_act2(love: bool = false) -> void:
@@ -735,7 +760,7 @@ func brief(kind: String) -> void:
 func cancel_res(res: Dictionary, premium: float) -> void:
 	res.status = "cancelled"
 	for i in range(S.qi, S.queue.size()):
-		if S.queue[i].has("res") and S.queue[i].res == res:
+		if is_res_item(S.queue[i], res):
 			S.queue.remove_at(i)
 			break
 	if res.arr == S.day and S.clock < 1300 and randf() < premium:
@@ -750,12 +775,29 @@ func cancel_res(res: Dictionary, premium: float) -> void:
 		S.queue.insert(pos, it)
 	changed.emit()
 
+# przeniesienie rezerwacji na późniejszy dzień, w którym jest jeszcze miejsce; zwraca nowy dzień albo 0
+func reschedule_res(res: Dictionary) -> int:
+	res.status = "moving"   # żeby rezerwacja nie zajmowała miejsca samej sobie
+	for d in range(maxi(S.day, res.arr) + 1, S.booked_to + 1):
+		if not can_add(d, res.type, res.nights, 0): continue
+		for i in range(S.qi, S.queue.size()):
+			if is_res_item(S.queue[i], res):
+				S.queue.remove_at(i)
+				break
+		res.arr = d
+		res.status = "booked"
+		changed.emit()
+		return d
+	res.status = "booked"
+	return 0
+
 func make_noshow(res: Dictionary) -> void:
+	res.noshow = true
+	if res.arr > S.day: return   # kolejkę na ten dzień zbuduje start_day
 	for i in range(S.qi, S.queue.size()):
-		if S.queue[i].has("res") and S.queue[i].res == res and S.queue[i].kind == "checkin":
+		if is_res_item(S.queue[i], res) and S.queue[i].kind == "checkin":
 			S.queue.remove_at(i)
 			break
-	res.noshow = true
 	S.queue.append({"kind": "noshow", "res": res, "t": 1350 + U.ri(0, 30)})
 	S.queue.sort_custom(func(a, b): return a.t < b.t)
 	# po sortowaniu qi nadal wskazuje na pierwszy nieobsłużony element, bo t bieżącego <= reszty
@@ -994,24 +1036,42 @@ func _process(delta: float) -> void:
 		if e.kind == "special" and e.flags.get("no_walkout", false):
 			e.pat = 1.0
 			return
+		if e.kind == "checkin": e.res.status = "lost"
+		if e.kind == "checkout" and int(e.get("owed", 0)) > 0:   # wyszedł bez zapłacenia za pobyt: to samo co wypuszczenie gościa z długiem
+			e.pay = null
+			S.today.extra -= e.owed
+			var o := Checkout.finish_fail(e, e.occ)
+			o.sat = 2.0
+			o.tags.append("wait")
+			o.txt = "Gość nie doczekał się końca rozliczenia i wyszedł z długiem (%s za pobyt przepadło). Jolanta chce wiedzieć, jak to możliwe." % U.zl(e.owed)
+			end(e, o)
+			return
 		end(e, {"txt": "Gość stracił cierpliwość, wymamrotał coś o „tej obsłudze” i wyszedł trzaskając drzwiami.", "sat": 2, "jol": -2, "tags": ["wait"]})
 
 # ---------------- płatności ----------------
-func ask_pay(e: Dictionary, amount: int, label: String, ok: Callable, fail: Callable) -> void:
-	e.pay = {"amount": amount, "label": label, "ok": ok, "fail": fail, "card_tries": 0}
+# back: gdy podane, zamiast „Anuluj płatność” są dwie osobne decyzje: powrót do rachunku i wypuszczenie gościa bez zapłaty
+func ask_pay(e: Dictionary, amount: int, label: String, ok: Callable, fail: Callable, back: Callable = Callable()) -> void:
+	e.pay = {"amount": amount, "label": label, "ok": ok, "fail": fail, "back": back, "card_tries": 0}
 	e.say = "Do zapłaty: %s (%s). Gość preferuje: %s." % [U.zl(amount), label, D.PAYN[e.g.pay_pref]]
 	changed.emit()
 
 func pay_menu(e: Dictionary) -> Array:
 	var p: Dictionary = e.pay
-	return [
+	var back: Callable = p.back
+	var m: Array = [
 		{"label": "Karta", "cls": "", "cb": func(): _pay(e, "card")},
 		{"label": "Gotówka", "cls": "", "cb": func(): _pay(e, "cash")},
-		{"label": "Anuluj płatność", "cls": "danger", "cb": func():
-			var f: Callable = p.fail
+	]
+	m += blik_btn(e)
+	if back.is_valid():
+		m.append({"label": "Wróć do rachunku", "cls": "", "cb": func():
 			e.pay = null
-			f.call()},
-	] + (blik_btn(e)) + _trust_option(e)
+			back.call()})
+	m.append({"label": "Wypuść gościa bez płacenia" if back.is_valid() else "Anuluj płatność", "cls": "danger", "cb": func():
+		var f: Callable = p.fail
+		e.pay = null
+		f.call()})
+	return m + _trust_option(e)
 
 func blik_btn(e: Dictionary) -> Array:
 	if e.g.nat != "PL": return []   # cudzoziemcy nie znają BLIK-a
@@ -1041,6 +1101,9 @@ func _pay(e: Dictionary, m: String) -> void:
 			e.sat -= 0.3
 			say("Terminal: ODRZUCONO. Gość: „To jakaś awaria! Przecież dziś rano działała…”")
 			return
+	if m != "card" and iss.get("k", "") == "fakecard":   # oszust z cudzą kartą nie wyłoży własnych pieniędzy
+		say("„Nie, nie, tylko kartą. Innych pieniędzy przy sobie nie mam. Proszę spróbować jeszcze raz.” (nerwowo zerka na drzwi)")
+		return
 	if m == "cash" and e.g.wallet == "budget" and p.amount > 900:
 		say("„Tyle gotówki nie mam przy sobie.”")
 		return
@@ -1125,7 +1188,7 @@ func end(e: Dictionary, o: Dictionary) -> void:
 		S.fans.append({"g": e.g})
 	if o.has("later"): S.later.append(o.later)
 	if o.has("requeue"):
-		var nt: Dictionary = {"kind": "checkin", "res": o.requeue, "t": U.ri(905, 965), "early_done": true}
+		var nt: Dictionary = {"kind": "checkin", "res": o.requeue, "t": U.ri(905, 965), "early_done": true, "kept": o.get("kept", {})}
 		var pos: int = S.queue.size()
 		for i in range(S.qi, S.queue.size()):
 			if S.queue[i].t > nt.t:
@@ -1205,6 +1268,9 @@ func close_day(force: bool = false) -> void:
 		for i in left: review({"g": mk_guest("mid")}, 2.0, ["wait"])
 		jolD -= 2.0 * left
 		lines.append({"t": "%d zdarzeń nieobsłużonych (%d pkt)." % [left, -2 * left], "cls": "neg"})
+	# kto miał przyjechać dziś i nie został obsłużony, nie zajmuje już miejsca w kolejnych dniach
+	for res in S.book:
+		if res.status == "booked" and res.arr <= S.day: res.status = "lost"
 	# opinie od gości przeniesionych do innych hoteli
 	for b in S.bumped:
 		if b.get("done", false): continue

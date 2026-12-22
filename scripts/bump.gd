@@ -27,6 +27,13 @@ static func accept_p(res: Dictionary, idx: int) -> float:
 	p -= 0.12 * res.get("refused", 0)
 	return clampf(p, 0.02, 0.97)
 
+const PAYT := {"prepaid": "z góry", "hotel": "na miejscu", "vcc": "karta wirtualna portalu", "invoice": "faktura na firmę"}
+const NOTE := {
+	"budget": "W uwagach do rezerwacji: „proszę o najtańszy możliwy pokój”.",
+	"mid": "W uwagach do rezerwacji: „cichy pokój, jeśli można”.",
+	"rich": "W uwagach do rezerwacji: „najlepszy widok i szampan w pokoju”.",
+}
+
 static func negotiate(res: Dictionary, sug, after: Callable, back: Callable = Callable()) -> void:
 	var go_back := func():
 		if back.is_valid(): back.call()
@@ -36,18 +43,20 @@ static func negotiate(res: Dictionary, sug, after: Callable, back: Callable = Ca
 	for op in opts:
 		btns.append({"label": op[0], "cb": func():
 			if randf() < accept_p(res, op[1]):
-				finish(res, op[2], false, sug, after, "„Dobrze, skoro tak ładnie pan prosi. Ale wyłącznie z tą rekompensatą.” Gość zgodził się na przeniesienie.")
+				finish(res, op[2], false, sug, after, "„Dobrze, skoro tak ładnie pan prosi. Ale wyłącznie z tą rekompensatą.” Gość zgodził się na przeniesienie.", back)
 			else:
 				res.refused = res.get("refused", 0) + 1
 				G.modal({"title": "Gość odmówił", "text": "%s: „Nie, dziękuję. Mam rezerwację i chcę mój pokój.”" % res.name, "buttons": [{"label": "Spróbuj inaczej", "cb": func(): negotiate(res, sug, after, back), "cls": ""}, {"label": "Wróć", "cb": go_back, "cls": ""}]}), "cls": ""})
-	btns.append({"label": "Przenieś bez pytania (−250 zł, gość będzie wściekły)", "cb": func(): finish(res, 0, true, sug, after, "Gość dowiedział się o przeniesieniu z SMS-a i wiadomości na Booking.com."), "cls": "danger"})
+	btns.append({"label": "Przenieś bez pytania (−250 zł, gość będzie wściekły)", "cb": func(): finish(res, 0, true, sug, after, "Gość dowiedział się o przeniesieniu z SMS-a i wiadomości na Booking.com.", back), "cls": "danger"})
 	btns.append({"label": "Wróć", "cb": go_back, "cls": ""})
 	var tr := (" Członek IHG: %s." % D.TIERS[res.tier]) if (res.tier >= 0 and res.tier_shown) else ""
-	G.modal({"title": "%s · %s" % [res.name, D.TYPES[res.type].n], "text": "Stawka %s/noc, kanał %s, płatność: %s.%s Dzwonisz z propozycją. Im lepszy portfel i niższy status, tym łatwiej się zgodzi. Członkowie IHG rzadko odpuszczają." % [U.zl(res.rate), res.channel, res.pay, tr], "buttons": btns})
+	G.modal({"title": "%s · %s" % [res.name, D.TYPES[res.type].n], "text": "Stawka %s/noc, kanał %s, płatność: %s.%s Proponujesz przeniesienie. %s Im bardziej gość liczy się z pieniędzmi i im niższy ma status, tym łatwiej się zgodzi. Członkowie IHG rzadko odpuszczają." % [U.zl(res.rate), res.channel, PAYT.get(res.pay, res.pay), tr, NOTE[res.wallet]], "buttons": btns})
 
-static func finish(res: Dictionary, comp: int, forced: bool, sug, after: Callable, flavor: String) -> void:
+static func finish(res: Dictionary, comp: int, forced: bool, sug, after: Callable, flavor: String, back: Callable = Callable()) -> void:
 	var done := func(cost: int, hname: String):
 		var txt: String = G.bump_res(res, comp, forced, sug, cost, hname)
 		G.modal({"title": "Rozstrzygnięto", "text": flavor + "\n" + txt, "buttons": [{"label": "Dalej ▶", "cb": after, "cls": "gold", "id": "bumpdone"}]})
-	var cancel := func(): open(after)
+	var cancel := func():
+		if back.is_valid(): back.call()
+		else: open(after)
 	Hotels.pick(res, comp, done, cancel, flavor + "\n\n")

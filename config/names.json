@@ -1,7 +1,7 @@
 {
  "hotel": "Hotel Indigo Kraków Old Town",
  "jol": "Jolanta Wojnarowska",
- "jol_short": "Jolanta",
+ "jol_short": "Jolanta", "jol_gen": "Jolanty", "jol_acc": "Jolantę", "jol_ins": "Jolantą",
  "boz": "Bożena",
  "tad": "Tadek",
  "wio": "Wiola",
@@ -13,9 +13,9 @@
  "wio_gen": "Wioli",
  "wio_acc": "Wiolę",
  "boz_gen": "Bożeny",
- "boz_acc": "Bożenę",
+ "boz_acc": "Bożenę", "boz_dat": "Bożenie",
  "tad_gen": "Tadka",
- "tad_acc": "Tadka",
+ "tad_acc": "Tadka", "tad_ins": "Tadkiem",
  "pio_gen": "Piotra",
  "pio_acc": "Piotra",
  "fil_gen": "Filipa"

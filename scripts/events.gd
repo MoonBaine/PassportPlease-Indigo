@@ -86,7 +86,7 @@ static func offer(e: Dictionary, mul: float) -> void:
 
 # ---------------- telefon: anulacja rezerwacji ----------------
 static func cancel_call() -> Dictionary:
-	var cands: Array = G.S.book.filter(func(r): return r.status == "booked" and (r.arr == G.S.day or (r.arr == G.S.day + 1 and randf() < 0.4)) and not r.noshow)
+	var cands: Array = G.S.book.filter(func(r): return r.status == "booked" and (r.arr == G.S.day or (r.arr == G.S.day + 1 and randf() < 0.4)) and not r.noshow and not r.get("stored", false))
 	if cands.is_empty(): return Chars.wiola()
 	var res: Dictionary = U.pick(cands)
 	var g: Dictionary = G.mk_guest(res.wallet, {"nat": res.nat, "fem": res.fem, "first": res.first, "sur": res.sur, "eth": res.get("eth", "")})
@@ -109,14 +109,23 @@ static func cancel_call() -> Dictionary:
 			m.append({"label": "Anuluj bezpłatnie (zgodnie z warunkami)", "cls": "good", "cb": func():
 				G.S.today.cancel_acc += 1
 				cancel_done.call("Rezerwacja anulowana bez opłat, zgodnie z warunkami. Pokój wraca do puli, a czy pojawi się walk-in, nie wiadomo.", 0, 0, 7, 0.4)})
-			m.append({"label": "Zaproponuj zmianę terminu zamiast anulacji", "cls": "", "cb": func():
+			m.append({"label": "Zaproponuj zmianę terminu zamiast anulacji%s" % (" – nie chce" if e.flags.get("moved", false) else ""), "cls": "", "dis": e.flags.get("moved", false), "cb": func():
+				if e.flags.get("moved", false): return
+				e.flags["moved"] = true
 				if randf() < 0.45:
-					G.end(e, {"txt": "Gość zgodził się zostawić rezerwację i przyjedzie, jak planował. Uratowałeś sprzedaż.", "jol": 2, "sat": 7, "no_review": true})
+					var today: bool = res.arr == G.S.day
+					var nd: int = G.reschedule_res(res)
+					if nd == 0:
+						G.say("„Chętnie, ale kiedy?” W najbliższych dniach nie ma już wolnego pokoju tej kategorii. „To proszę anulować.”")
+						return
+					G.end(e, {"txt": "Gość przeniósł rezerwację na dobę %d (%s). %s pokój wraca do puli, a sprzedaż zostaje w hotelu." % [nd, D.DAYN[(nd - 1) % 7], "Dzisiejszy" if today else "Jutrzejszy"], "jol": 2, "sat": 7, "no_review": true})
 				else:
 					e.pat -= 8
 					G.say("„Nie, dziękuję, nie dam rady. Proszę po prostu anulować.”")})
 		else:
-			m.append({"label": "Przypomnij o warunkach (brak zwrotu) i zaproponuj zmianę terminu", "cls": "good", "cb": func():
+			m.append({"label": "Przypomnij o warunkach (brak zwrotu) i namów na przyjazd%s" % (" – nie pomogło" if e.flags.get("moved", false) else ""), "cls": "good", "dis": e.flags.get("moved", false), "cb": func():
+				if e.flags.get("moved", false): return
+				e.flags["moved"] = true
 				var r := randf()
 				if r < 0.4: G.end(e, {"txt": "Gość westchnął: „Dobrze, w takim razie przyjadę.” Rezerwacja zostaje.", "jol": 1, "sat": 6, "no_review": true})
 				elif r < 0.8:
@@ -131,7 +140,13 @@ static func cancel_call() -> Dictionary:
 				G.S.today.cancel_acc += 1
 				cancel_done.call("Anulowałeś bez opłaty, mimo że warunki tego nie przewidywały. Gość szczęśliwy, Jolanta mniej.", 0, -1, 9, 0.3)})
 		m.append({"label": "Odmów anulacji", "cls": "danger", "cb": func():
-			G.end(e, {"txt": "Gość został przy rezerwacji z niezadowoleniem. Pojawi się lub nie.", "jol": 0, "sat": 4, "no_review": true})})
+			# odmowa ma skutek: gość albo nie przyjedzie, albo przyjedzie z pretensją
+			if randf() < 0.5: G.make_noshow(res)
+			else: res["grudge"] = true
+			if flex_ok:
+				G.end(e, {"txt": "Warunki pozwalały na bezpłatną anulację, a Ty odmówiłeś. Gość rozłączył się w pół słowa. Może nie przyjedzie, a jeśli przyjedzie, to z pretensją.", "jol": -1, "why": "odmowa wbrew warunkom rezerwacji", "sat": 2.5, "tags": ["rude"], "always": true})
+			else:
+				G.end(e, {"txt": "Gość został przy rezerwacji z niezadowoleniem. Może nie przyjedzie, a jeśli przyjedzie, to z pretensją.", "jol": 0, "sat": 4, "no_review": true})})
 		return m
 	return e
 

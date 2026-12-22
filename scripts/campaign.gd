@@ -7,12 +7,43 @@ static func avg_ratio() -> float:
 	return a / maxi(G.S.hist.size(), 1)
 
 static func raise_score() -> float:
-	var s: Dictionary = G.S
-	var v: float = s.jol * 0.35 + clampf(avg_ratio(), 0.0, 1.4) * 25.0 + clampf((G.rating() - 7.0) * 8.0, -10.0, 15.0) + s.invest * 10.0 + s.groups_won * 5.0 + minf(s.signups, 6) * 1.5 + s.raise_hint * 3.0 + (minf(s.lobby, 4) * 3.0 if s.rumors < 3 else 0.0)
+	var v := 0.0
+	for p in score_parts(): v += p[1]
 	return clampf(v, 0.0, 100.0)
+
+# składniki wyniku awansowego: [opis, punkty]; z tej listy liczy się wynik i budują się objaśnienia dla gracza
+static func score_parts() -> Array:
+	var s: Dictionary = G.S
+	var a: Array = [
+		["Zadowolenie %s (maks. 35)" % G.nm("jol_gen"), s.jol * 0.35],
+		["Przychód względem planu (maks. 35)", clampf(avg_ratio(), 0.0, 1.4) * 25.0],
+		["Ocena hotelu ★ %.2f (od −10 do +15)" % G.rating(), clampf((G.rating() - 7.0) * 8.0, -10.0, 15.0)],
+		["Wygrane grupy: %d (po 5)" % s.groups_won, s.groups_won * 5.0],
+		["Zapisy do IHG: %d (po 1,5, maks. 9)" % s.signups, minf(s.signups, 6) * 1.5]]
+	if s.invest > 0: a.append(["Inwestor", s.invest * 10.0])
+	if s.raise_hint > 0: a.append(["Dobre rozmowy z %s" % G.nm("jol_ins"), s.raise_hint * 3.0])
+	if s.lobby > 0: a.append(["Poparcie w gabinecie%s" % (" (plotki je zjadły)" if s.rumors >= 3 else ""), minf(s.lobby, 4) * 3.0 if s.rumors < 3 else 0.0])
+	return a
+
+static func promo_ok() -> bool:
+	return raise_score() >= NEED_PROMO and G.S.jol >= NEED_JOL
+
+static func score_table() -> Array:
+	var t: Array = []
+	for p in score_parts(): t.append([p[0], "%+.1f" % p[1], "pos" if p[1] > 0.0 else ("neg" if p[1] < 0.0 else "")])
+	t.append(["RAZEM", "%d (awans od %d, podwyżka od %d)" % [int(raise_score()), int(NEED_PROMO), int(NEED_RAISE)], "pos" if raise_score() >= NEED_PROMO else ""])
+	t.append(["Drugi warunek awansu", "%s %d (co najmniej %d)" % [G.nm("jol_short"), int(G.S.jol), int(NEED_JOL)], "pos" if G.S.jol >= NEED_JOL else "neg"])
+	return t
+
+static func show_goal() -> void:
+	var t := "Masz %d tygodnie. Awans dostaniesz na koniec tygodnia, gdy uzbierasz %d punktów, a zadowolenie %s wyniesie co najmniej %d. Gdy spadnie do zera, wylatujesz jeszcze tego samego dnia." % [MAX_WEEKS, int(NEED_PROMO), G.nm("jol_gen"), int(NEED_JOL)]
+	t += "\nPlotki o Tobie: %d. Od dwóch w górę, gdy %s Cię nie lubi (relacja 0 lub niższa), przeczekanie końca tygodnia kończy się zwolnieniem." % [G.S.rumors, G.nm("boz")]
+	if G.S.affair >= 1: t += " Przy romansie w pracy cztery plotki oznaczają skandal i koniec gry."
+	G.modal({"title": "Co liczy się do awansu", "text": t, "table": score_table(), "buttons": [{"label": "Zamknij", "cb": func(): pass, "cls": "gold"}]})
 
 const NEED_RAISE := 55.0
 const NEED_PROMO := 70.0
+const NEED_JOL := 55.0
 const MAX_WEEKS := 4
 
 const FRUS := [
@@ -41,14 +72,14 @@ static func month_end() -> void:
 	var sc := raise_score()
 	var jn: String = G.nm("jol_short")
 	var b: Array = []
-	if sc >= NEED_PROMO and s.jol >= 55:
+	if promo_ok():
 		b.append({"label": "Przyjmij awans", "cls": "gold", "id": "final", "cb": func(): ending("promoted")})
-		G.modal({"title": "Koniec miesiąca: rozmowa z %s" % jn, "text": "%s zjawia się przy recepcji z tabletem, bez uprzedzenia. „Panie %s, przejrzałam miesiąc. Liczby się zgadzają. Czas na awans.”\n(Twój wynik: %d, wymagane: %d.)" % [jn, G.nm("me_voc"), int(sc), int(NEED_PROMO)], "buttons": b})
+		G.modal({"title": "Koniec miesiąca: rozmowa z %s" % G.nm("jol_ins"), "text": "%s zjawia się przy recepcji z tabletem, bez uprzedzenia. „Panie %s, przejrzałam miesiąc. Liczby się zgadzają. Czas na awans.”\n(Twój wynik: %d, wymagane: %d.)" % [jn, G.nm("me_voc"), int(sc), int(NEED_PROMO)], "buttons": b})
 		return
-	if s.evidence >= 1: b.append({"label": "Podłóż świnię %s (haki: %d)" % [G.nm("boz"), s.evidence], "cls": "danger", "cb": func(): outcome("intrigue")})
-	if s.rel.tad >= 2: b.append({"label": "Sojusz z %s: „on naprawi wszystko”" % G.nm("tad"), "cls": "", "cb": func(): outcome("tadek")})
+	if s.evidence >= 1: b.append({"label": "Podłóż świnię %s (haki: %d)" % [G.nm("boz_dat"), s.evidence], "cls": "danger", "cb": func(): outcome("intrigue")})
+	if s.rel.tad >= 2: b.append({"label": "Sojusz z %s: „on naprawi wszystko”" % G.nm("tad_ins"), "cls": "", "cb": func(): outcome("tadek")})
 	b.append({"label": "Złóż wypowiedzenie", "cls": "danger", "id": "final", "cb": func(): ending("quit")})
-	G.modal({"title": "Koniec miesiąca: rozmowa z %s" % jn, "text": "%s zjawia się przy recepcji z tabletem. „Panie %s, pan to by chciał tylko więcej pieniędzy, a robić nie ma komu. Awansu nie będzie.”\n(Twój wynik: %d, wymagane: %d.)\nCztery tygodnie, brak perspektyw i rozwoju. Możesz jeszcze zagrać va banque, albo odejść." % [jn, G.nm("me_voc"), int(sc), int(NEED_PROMO)], "buttons": b})
+	G.modal({"title": "Koniec miesiąca: rozmowa z %s" % G.nm("jol_ins"), "text": "%s zjawia się przy recepcji z tabletem. „Panie %s, pan to by chciał tylko więcej pieniędzy, a robić nie ma komu. Awansu nie będzie.”\n(Twój wynik: %d, wymagane: %d. Zadowolenie %s: %d, wymagane: %d.)\nCztery tygodnie, brak perspektyw i rozwoju. Możesz jeszcze zagrać va banque albo odejść." % [jn, G.nm("me_voc"), int(sc), int(NEED_PROMO), G.nm("jol_gen"), int(s.jol), int(NEED_JOL)], "table": score_table(), "buttons": b})
 
 static func scandal() -> bool:
 	return G.S.affair >= 1 and G.S.rumors >= (3 if G.S.act == 2 else 4)
@@ -87,16 +118,16 @@ static func week_end() -> void:
 	var b: Array = []
 	b.append({"label": "Stawiam na wyniki i Jolantę", "cls": "good", "cb": func(): outcome("results")})
 	if s.evidence >= 1:
-		b.append({"label": "Podłóż świnię %s (haki: %d)" % [G.nm("boz"), s.evidence], "cls": "danger", "cb": func(): outcome("intrigue")})
+		b.append({"label": "Podłóż świnię %s (haki: %d)" % [G.nm("boz_dat"), s.evidence], "cls": "danger", "cb": func(): outcome("intrigue")})
 	if s.rel.tad >= 2:
-		b.append({"label": "Sojusz z %s: „on naprawi wszystko”" % G.nm("tad"), "cls": "", "cb": func(): outcome("tadek")})
-	if not s.raised: b.append({"label": "Poproś %s o podwyżkę (masz %d, wymagane %d)" % [G.nm("jol_short"), int(raise_score()), int(NEED_RAISE)], "cls": "gold", "cb": func(): outcome("raise")})
+		b.append({"label": "Sojusz z %s: „on naprawi wszystko”" % G.nm("tad_ins"), "cls": "", "cb": func(): outcome("tadek")})
+	if not s.raised: b.append({"label": "Poproś %s o podwyżkę (masz %d, wymagane %d)" % [G.nm("jol_acc"), int(raise_score()), int(NEED_RAISE)], "cls": "gold", "cb": func(): outcome("raise")})
 	if s.affair >= 1 and s.lobby >= 3:
-		b.append({"label": "Poproś %s o poparcie na zastępcę %s (poparcie: %d, plotki: %d)" % [G.nm("jol_short"), G.nm("boz"), s.lobby, s.rumors], "cls": "gold", "cb": func(): outcome("deputy")})
-	b.append({"label": "Poproś o awans (masz %d, wymagane %d)" % [int(raise_score()), int(NEED_PROMO)], "cls": "gold", "cb": func(): outcome("promo")})
+		b.append({"label": "Poproś %s o poparcie na zastępcę %s (poparcie: %d, plotki: %d)" % [G.nm("jol_acc"), G.nm("boz_gen"), s.lobby, s.rumors], "cls": "gold", "cb": func(): outcome("deputy")})
+	b.append({"label": "Poproś o awans (masz %d, wymagane %d; %s %d, wymagane %d)" % [int(raise_score()), int(NEED_PROMO), G.nm("jol_short"), int(s.jol), int(NEED_JOL)], "cls": "gold", "cb": func(): outcome("promo")})
 	b.append({"label": "Przeczekaj i nie ruszaj niczego", "cls": "", "cb": func(): outcome("wait")})
 	var rel_txt := "%s: %d · %s: %d · %s: %d · %s: %d · %s: %d" % [G.nm("tad"), s.rel.tad, G.nm("wio"), s.rel.wio, G.nm("pio"), s.rel.pio, G.nm("boz"), s.rel.boz, G.nm("fil"), s.rel.fil]
-	G.modal({"title": "Koniec tygodnia – rozdroże", "text": rem + "Tydzień %d z %d za Tobą. Zadowolenie %s: %d/100, ocena hotelu ★ %.2f, plotek o Tobie: %d, haków na %s: %d.\nRelacje (−5…+5): %s.\nCo teraz?" % [s.week, MAX_WEEKS, G.nm("jol_short"), int(s.jol), G.rating(), s.rumors, G.nm("boz"), s.evidence, rel_txt], "buttons": b})
+	G.modal({"title": "Koniec tygodnia – rozdroże", "text": rem + "Tydzień %d z %d za Tobą. Zadowolenie %s: %d/100, ocena hotelu ★ %.2f, plotek o Tobie: %d, haków na %s: %d.\nRelacje (−10…+10): %s.\nCo teraz?" % [s.week, MAX_WEEKS, G.nm("jol_gen"), int(s.jol), G.rating(), s.rumors, G.nm("boz_acc"), s.evidence, rel_txt], "table": score_table(), "buttons": b})
 
 static func outcome(path: String) -> void:
 	var s: Dictionary = G.S
@@ -108,7 +139,8 @@ static func outcome(path: String) -> void:
 			elif s.rumors >= 3: ending("scandal")
 			else: next_week("Jolanta: „Panie Arku, na razie nie mam argumentów, żeby przekonać zarząd. Plotki i Bożena nie pomagają.”", "Poparcie: jeszcze nie")
 		"promo":
-			if raise_score() >= NEED_PROMO and s.jol >= 55: ending("promoted")
+			if promo_ok(): ending("promoted")
+			elif raise_score() >= NEED_PROMO: next_week("Jolanta patrzy w tablet. Punktów wystarcza (%d), ale jej zadowolenie to %d, a potrzeba %d. „Najpierw muszę być Pana pewna.”" % [int(raise_score()), int(s.jol), int(NEED_JOL)], "Awans: jeszcze nie")
 			else: next_week("Jolanta patrzy w tablet. Wynik %d, wymagane %d. Awansu nie będzie." % [int(raise_score()), int(NEED_PROMO)], "Awans: jeszcze nie")
 		"raise":
 			if raise_score() >= NEED_RAISE:
